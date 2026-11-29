@@ -87,7 +87,8 @@ class BronzeParquetWriter:
         temp_path = Path(temp_name)
         try:
             pq.write_table(table, temp_path, compression="zstd")
-            with temp_path.open("rb") as handle:
+            with temp_path.open("r+b") as handle:
+                handle.flush()
                 os.fsync(handle.fileno())
             # Atomic rename within the same directory prevents partial final files.
             try:
