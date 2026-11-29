@@ -46,6 +46,18 @@ def _aggregate_totals(rows, group_field=None):
         result[key][1] += Decimal(row["total_amount"])
     return dict(result)
 
+def _json_safe(value):
+    """Convert nested report data to JSON-safe values and string mapping keys."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return value
+
 def _check(name, passed, details):
     return {"name": name, "passed": bool(passed), "details": details}
 
@@ -106,6 +118,7 @@ def run_data_lake_reconciliation(bronze_root, silver_root, quarantine_root, gold
                     "gold_account_activity_rows": len(account)},
         "checks": checks,
     }
+    report = _json_safe(report)
     if report_path is not None:
         _atomic_json(report, Path(report_path))
         report["report_path"] = str(report_path)
