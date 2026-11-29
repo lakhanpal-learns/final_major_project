@@ -5,7 +5,7 @@ import os
 import tempfile
 from collections import defaultdict
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +38,11 @@ ACCOUNT_SCHEMA = pa.schema([
     pa.field("average_amount", pa.decimal128(24, 6), nullable=False),
     pa.field("currency", pa.string(), nullable=False),
 ])
+
+
+def _average(total: Decimal, count: int) -> Decimal:
+    """Return an average at the Gold schema's six-decimal precision."""
+    return (total / count).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
 
 def _atomic_write(table: pa.Table, target: Path) -> None:
@@ -110,7 +115,7 @@ def build_gold(silver_root: str | Path, gold_root: str | Path) -> dict[str, Any]
         total = sum(amounts, Decimal("0"))
         daily_rows.append({
             "transaction_date_utc": day, "transaction_count": len(amounts),
-            "total_amount": total, "average_amount": total / len(amounts),
+            "total_amount": total, "average_amount": _average(total, len(amounts)),
             "minimum_amount": min(amounts), "maximum_amount": max(amounts), "currency": currency,
         })
 
@@ -120,7 +125,7 @@ def build_gold(silver_root: str | Path, gold_root: str | Path) -> dict[str, Any]
         channel_rows.append({
             "transaction_date_utc": day, "channel": name, "currency": currency,
             "transaction_count": len(amounts), "total_amount": total,
-            "average_amount": total / len(amounts),
+            "average_amount": _average(total, len(amounts)),
         })
 
     account_rows = []
@@ -129,7 +134,7 @@ def build_gold(silver_root: str | Path, gold_root: str | Path) -> dict[str, Any]
         account_rows.append({
             "account_id": account_id, "direction": direction, "currency": currency,
             "transaction_count": len(amounts), "total_amount": total,
-            "average_amount": total / len(amounts),
+            "average_amount": _average(total, len(amounts)),
         })
 
     outputs = {
