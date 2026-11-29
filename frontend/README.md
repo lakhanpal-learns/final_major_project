@@ -21,8 +21,11 @@ npm run dev
 
 Open http://localhost:3000.
 
-The dashboard reads these backend endpoints:
+The dashboard includes Data Lake and Fraud Monitoring workspaces. It reads these backend endpoints:
 
+- `GET /fraud/summary`
+- `GET /fraud/predictions`
+- `GET /fraud/predictions/{transaction_id}`
 - `GET /data-lake/status`
 - `GET /data-lake/quality`
 - `GET /data-lake/recovery-policy`
@@ -37,7 +40,7 @@ The backend permits the local frontend origin `http://localhost:3000` by default
 
 ## Current scope
 
-This is the first frontend slice: data-lake operational monitoring only. Fraud/AML workspaces, case management, authentication and production deployment are not implemented by this task.
+The Data Lake workspace monitors operational storage and quality. The Fraud Monitoring workspace reads persisted model predictions, supports decision filtering and text search, paginates records, and loads canonical transaction/sender/receiver details. Both workspaces are read-only. AML investigation, shared case management, authentication and production deployment are not implemented by this task.
 
 Kafka broker connectivity and consumer lag are explicitly displayed as unmeasured when the backend reports `NOT_CHECKED` and `NOT_MEASURED`. The dashboard does not infer Kafka health from Parquet health.
 
