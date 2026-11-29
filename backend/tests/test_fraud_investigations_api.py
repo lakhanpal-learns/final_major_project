@@ -4,15 +4,15 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.db.database import Base
 from app.db.tables import AccountRow, CustomerRow, FraudPredictionRow, TransactionRow
 
 
-def _client(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+def _client(monkeypatch, tmp_path):
+    # File-backed SQLite survives the API's per-request engine.dispose().
+    engine = create_engine("sqlite:///" + str(tmp_path / "investigations.db"))
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     now = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
@@ -32,8 +32,8 @@ def _client(monkeypatch):
     return TestClient(main.app), engine
 
 
-def test_create_investigation_for_predicted_fraud_and_record_opening_history(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_create_investigation_for_predicted_fraud_and_record_opening_history(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         response = client.post("/fraud/investigations", json={"transaction_id": "TX1", "assigned_to": "analyst-1", "note": "Review unusual transfer"})
         assert response.status_code == 201
@@ -46,8 +46,8 @@ def test_create_investigation_for_predicted_fraud_and_record_opening_history(mon
         engine.dispose()
 
 
-def test_cannot_open_investigation_for_not_flagged_prediction(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_cannot_open_investigation_for_not_flagged_prediction(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         response = client.post("/fraud/investigations", json={"transaction_id": "TX2"})
         assert response.status_code == 409
@@ -55,8 +55,8 @@ def test_cannot_open_investigation_for_not_flagged_prediction(monkeypatch):
         engine.dispose()
 
 
-def test_duplicate_investigation_is_rejected(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_duplicate_investigation_is_rejected(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         first = client.post("/fraud/investigations", json={"transaction_id": "TX1"})
         second = client.post("/fraud/investigations", json={"transaction_id": "TX1"})
@@ -66,8 +66,8 @@ def test_duplicate_investigation_is_rejected(monkeypatch):
         engine.dispose()
 
 
-def test_update_status_and_note_appends_history_without_changing_prediction(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_update_status_and_note_appends_history_without_changing_prediction(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post("/fraud/investigations", json={"transaction_id": "TX1"}).json()
         response = client.patch(f"/fraud/investigations/{opened['investigation_id']}", json={"status": "UNDER_REVIEW", "note": "Checked account activity"})
@@ -82,8 +82,8 @@ def test_update_status_and_note_appends_history_without_changing_prediction(monk
         engine.dispose()
 
 
-def test_close_investigation_sets_closed_timestamp_and_blocks_reopen(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_close_investigation_sets_closed_timestamp_and_blocks_reopen(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post("/fraud/investigations", json={"transaction_id": "TX1"}).json()
         closed = client.patch(f"/fraud/investigations/{opened['investigation_id']}", json={"status": "CLOSED"})
@@ -95,8 +95,8 @@ def test_close_investigation_sets_closed_timestamp_and_blocks_reopen(monkeypatch
         engine.dispose()
 
 
-def test_investigation_list_filter_and_unknown_detail(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_investigation_list_filter_and_unknown_detail(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post("/fraud/investigations", json={"transaction_id": "TX1"}).json()
         listed = client.get("/fraud/investigations?status=OPEN")
