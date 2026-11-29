@@ -75,8 +75,10 @@ def test_detects_fan_out(factory):
 def test_detects_pass_through_layering(factory):
     Session, now = factory
     with Session.begin() as s:
-        add_tx(s, "IN", "A1", "A2", 5000, now - timedelta(minutes=5))
-        add_tx(s, "OUT", "A2", "A3", 4900, now)
+        add_tx(s, "IN1", "A1", "A2", 5000, now - timedelta(minutes=15))
+        add_tx(s, "IN2", "A2", "A3", 4900, now - timedelta(minutes=10))
+        add_tx(s, "IN3", "A3", "A4", 4800, now - timedelta(minutes=5))
+        add_tx(s, "OUT", "A4", "A5", 4700, now)
     with Session() as s:
         found = evaluate_aml_event(s, make_event("OUT", "A2", "A3", 4900, now))
     assert "LAYERING" in {item["typology"] for item in found}
@@ -85,8 +87,9 @@ def test_detects_pass_through_layering(factory):
 def test_detects_cycle_closure(factory):
     Session, now = factory
     with Session.begin() as s:
-        add_tx(s, "P1", "A2", "A3", 1000, now - timedelta(minutes=20))
-        add_tx(s, "P2", "A3", "A1", 1000, now - timedelta(minutes=10))
+        add_tx(s, "P1", "A2", "A4", 1000, now - timedelta(minutes=30))
+        add_tx(s, "P2", "A4", "A3", 1000, now - timedelta(minutes=20))
+        add_tx(s, "P3", "A3", "A1", 1000, now - timedelta(minutes=10))
         add_tx(s, "CURRENT", "A1", "A2", 1000, now)
     with Session() as s:
         found = evaluate_aml_event(s, make_event("CURRENT", "A1", "A2", 1000, now))
@@ -140,9 +143,9 @@ def test_does_not_flag_layering_for_unrelated_amounts(factory):
 def test_detects_structuring_with_repeated_small_outgoing(factory):
     Session, now = factory
     with Session.begin() as s:
-        add_tx(s, "S1", "A1", "A2", 30000, now - timedelta(hours=3))
-        add_tx(s, "S2", "A1", "A3", 30000, now - timedelta(hours=2))
-        add_tx(s, "S3", "A1", "A4", 30000, now - timedelta(hours=1))
+        add_tx(s, "S1", "A1", "A2", 30000, now - timedelta(minutes=30))
+        add_tx(s, "S2", "A1", "A3", 30000, now - timedelta(minutes=20))
+        add_tx(s, "S3", "A1", "A4", 30000, now - timedelta(minutes=10))
         add_tx(s, "S4", "A1", "A5", 30000, now)
     with Session() as s:
         found = evaluate_aml_event(s, make_event("S4", "A1", "A5", 30000, now))
