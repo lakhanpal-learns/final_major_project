@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type FraudSummary = {
   prediction_count: number;
@@ -116,6 +117,7 @@ export default function FraudWorkspace() {
   };
 
   const totalPages = Math.max(1, Math.ceil((result?.total || 0) / PAGE_SIZE));
+  const hasPredictions = Boolean(summary?.prediction_count);
   const fraudRate = summary && summary.prediction_count
     ? summary.predicted_fraud_count / summary.prediction_count
     : 0;
@@ -139,8 +141,8 @@ export default function FraudWorkspace() {
       <section className="panel fraud-overview-panel">
         <div className="panel-heading"><div><h2>Prediction overview</h2><p>Distribution of model decisions, not confirmed fraud outcomes</p></div><span className="tag tag-muted">{summary?.latest_model_version || "MODEL UNKNOWN"}</span></div>
         <div className="distribution-track" aria-label="Predicted fraud and predicted not fraud distribution">
-          <div className="distribution-fraud" style={{ width: percent(fraudRate) }} />
-          <div className="distribution-clear" style={{ width: percent(1 - fraudRate) }} />
+          <div className="distribution-fraud" style={{ width: hasPredictions ? percent(fraudRate) : "0%" }} />
+          <div className="distribution-clear" style={{ width: hasPredictions ? percent(1 - fraudRate) : "0%" }} />
         </div>
         <div className="distribution-legend"><span><i className="legend-fraud" /> Predicted fraud <strong>{percent(fraudRate)}</strong></span><span><i className="legend-clear" /> Predicted not fraud <strong>{percent(summary && summary.prediction_count ? 1 - fraudRate : null)}</strong></span><span>Decision threshold <strong>{percent(summary?.latest_decision_threshold)}</strong></span></div>
         <div className="fraud-meta-row"><span>Last prediction <strong>{dateLabel(summary?.last_prediction_at_utc || null)}</strong></span><span>Latest model <strong>{summary?.latest_model_version || "—"}</strong></span></div>
