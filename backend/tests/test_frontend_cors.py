@@ -29,3 +29,18 @@ def test_unlisted_origin_is_not_allowed():
     )
 
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_local_frontend_can_preflight_investigation_writes():
+    for method in ("POST", "PATCH"):
+        response = client.options(
+            "/fraud/investigations",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+        assert method in response.headers["access-control-allow-methods"]
