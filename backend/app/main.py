@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_transactions_per_second
 from app.db.database import create_db_engine, create_session_factory
@@ -18,6 +19,20 @@ app = FastAPI(
         "for a simulated banking environment."
     ),
     version="0.2.0",
+)
+
+# Keep browser access limited to the local Next.js development origin by default.
+_cors_origins = [
+    origin.strip()
+    for origin in os.getenv("SENTINEL_CORS_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["Accept", "Content-Type"],
 )
 
 _live_engine: LiveBankingEngine | None = None
