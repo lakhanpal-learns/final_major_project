@@ -1,0 +1,44 @@
+# Sentinel Frontend
+
+Next.js App Router dashboard for the Sentinel synthetic banking intelligence platform.
+
+## Requirements
+
+- Node.js 20.9 or newer
+- npm
+- Sentinel FastAPI backend running on port 8000
+
+## Setup
+
+From the repository root:
+
+```powershell
+cd frontend
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+The dashboard reads these backend endpoints:
+
+- `GET /data-lake/status`
+- `GET /data-lake/quality`
+- `GET /data-lake/recovery-policy`
+
+The page refreshes automatically every 60 seconds and also provides a manual refresh action.
+
+## API configuration
+
+Set `NEXT_PUBLIC_API_BASE_URL` in `.env.local` if the backend is not at `http://localhost:8000`.
+
+The backend permits the local frontend origin `http://localhost:3000` by default. Configure additional exact origins with the comma-separated `SENTINEL_CORS_ORIGINS` environment variable. Do not use wildcard origins for deployments that expose sensitive banking or investigation data.
+
+## Current scope
+
+This is the first frontend slice: data-lake operational monitoring only. Fraud/AML workspaces, case management, authentication and production deployment are not implemented by this task.
+
+Kafka broker connectivity and consumer lag are explicitly displayed as unmeasured when the backend reports `NOT_CHECKED` and `NOT_MEASURED`. The dashboard does not infer Kafka health from Parquet health.
+
+Recovery is not executable from the dashboard. Operators must use the documented backend CLI after reviewing the recovery policy.
