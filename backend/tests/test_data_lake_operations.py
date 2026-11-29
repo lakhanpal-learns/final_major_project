@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import pyarrow as pa
@@ -26,23 +27,23 @@ def _fixture_lake(root: Path):
         "event_id": "event-1", "event_type": "bank.transaction.created.v1",
         "event_version": 1, "occurred_at_utc": timestamp,
         "transaction_id": "txn-1", "sender_account_id": "ACC1",
-        "receiver_account_id": "ACC2", "amount": "100.00", "currency": "INR",
+        "receiver_account_id": "ACC2", "amount": Decimal("100.00"), "currency": "INR",
         "transaction_type": "TRANSFER", "channel": "UPI", "status": "COMPLETED",
         "transaction_timestamp_utc": timestamp, "source_topic": "bank.transactions.v1",
         "source_partition": 0, "source_offset": 7, "kafka_timestamp_ms": 1795930200000,
         "ingested_at_utc": timestamp,
     }
-    _write(bronze / "batch.parquet", [{
+    _write(bronze / "topic=bank.transactions.v1" / "partition=0" / "ingest_date=2026-11-29" / "batch-00000000000000000007-00000000000000000007.parquet", [{
         "source_topic": "bank.transactions.v1", "source_partition": 0,
         "source_offset": 7, "kafka_timestamp_ms": 1795930200000,
         "ingested_at_utc": timestamp, "raw_value": b'{"event_id":"event-1"}',
     }], BRONZE_SCHEMA)
-    _write(silver / "silver.parquet", [event], SILVER_SCHEMA)
-    _write(quarantine / "quarantine.parquet", [], QUARANTINE_SCHEMA)
+    _write(silver / "topic=bank.transactions.v1" / "partition=0" / "ingest_date=2026-11-29" / "silver-batch-00000000000000000007-00000000000000000007.parquet", [event], SILVER_SCHEMA)
+    _write(quarantine / "topic=bank.transactions.v1" / "partition=0" / "ingest_date=2026-11-29" / "quarantine-batch-00000000000000000007-00000000000000000007.parquet", [], QUARANTINE_SCHEMA)
     _write(gold / "daily_transactions.parquet", [{
         "transaction_date_utc": timestamp.date(), "transaction_count": 1,
-        "total_amount": "100.00", "average_amount": "100.000000",
-        "minimum_amount": "100.00", "maximum_amount": "100.00", "currency": "INR",
+        "total_amount": Decimal("100.00"), "average_amount": Decimal("100.000000"),
+        "minimum_amount": Decimal("100.00"), "maximum_amount": Decimal("100.00"), "currency": "INR",
     }], DAILY_SCHEMA)
     _write(gold / "channel_transactions.parquet", [{
         "transaction_date_utc": timestamp.date(), "channel": "UPI", "currency": "INR",
