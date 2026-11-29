@@ -1,6 +1,7 @@
 """Sentinel API application entry point and local simulation controls."""
 
 import os
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
