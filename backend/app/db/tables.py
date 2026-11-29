@@ -156,3 +156,35 @@ class AMLFindingRow(Base):
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
     rule_version: Mapped[str] = mapped_column(String(40), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class FraudInvestigationRow(Base):
+    """Investigation workflow record; separate from immutable model predictions."""
+
+    __tablename__ = "fraud_investigations"
+
+    investigation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    transaction_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("fraud_predictions.transaction_id"), nullable=False, unique=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="OPEN", index=True)
+    assigned_to: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FraudInvestigationNoteRow(Base):
+    """Append-only audit history for investigator notes and workflow changes."""
+
+    __tablename__ = "fraud_investigation_history"
+
+    history_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    investigation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("fraud_investigations.investigation_id"), nullable=False, index=True
+    )
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    assigned_to: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
