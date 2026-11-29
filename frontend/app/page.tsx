@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import FraudWorkspace from "./fraud-workspace";
 
 type Layer = {
   exists?: boolean;
@@ -79,6 +80,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
+  const [workspace, setWorkspace] = useState<"data-lake" | "fraud">("data-lake");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -117,8 +119,8 @@ export default function DashboardPage() {
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">S</span><span>sentinel<span className="brand-dot">.</span></span></div>
         <div className="side-label">MONITORING</div>
-        <div className="nav-item active"><span className="nav-icon">▦</span> Data lake</div>
-        <div className="nav-item muted"><span className="nav-icon">⌁</span> Pipeline overview</div>
+        <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
+        <button className={"nav-item nav-button " + (workspace === "fraud" ? "active" : "muted")} onClick={() => setWorkspace("fraud")}><span className="nav-icon">⌁</span> Fraud monitoring</button>
         <div className="side-bottom">
           <span className="live-dot" /> Local environment
           <small>Banking intelligence platform</small>
@@ -127,11 +129,12 @@ export default function DashboardPage() {
 
       <section className="main-area">
         <header className="topbar">
-          <div className="breadcrumb">Sentinel <span>/</span> Monitoring <span>/</span> <strong>Data lake</strong></div>
+          <div className="breadcrumb">Sentinel <span>/</span> Monitoring <span>/</span> <strong>{workspace === "data-lake" ? "Data lake" : "Fraud monitoring"}</strong></div>
           <div className="top-actions"><span className="environment">LOCAL · SYNTHETIC DATA</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
         </header>
 
         <div className="content">
+          {workspace === "fraud" ? <FraudWorkspace /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
@@ -190,6 +193,7 @@ export default function DashboardPage() {
           </section>
 
           <footer>Sentinel · Data Lake Monitoring <span>Auto-refresh every 60 seconds · API: {API_BASE}</span></footer>
+          </>}
         </div>
       </section>
     </main>
