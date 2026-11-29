@@ -14,19 +14,18 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import Index, create_engine
 from sqlalchemy.orm import Session
 
 from app.db.database import Base
 from app.db.tables import (
     AccountRow,
-    AMLFindingRow,
     CustomerRow,
     TransactionRow,
 )
 from app.models.events import TransactionCreatedEvent
 from app.services.aml_evaluation import build_aml_evaluation_report
-from app.services.aml_rules import RULE_VERSION, evaluate_aml_event, persist_aml_findings
+from app.services.aml_rules import RULE_VERSION, evaluate_aml_event
 
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
@@ -56,6 +55,9 @@ def evaluate_dataset(input_dir: Path, output_dir: Path) -> dict:
 
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
+    Index("ix_eval_tx_status_timestamp", TransactionRow.status, TransactionRow.timestamp).create(engine)
+    Index("ix_eval_tx_sender_timestamp", TransactionRow.sender_account_id, TransactionRow.timestamp).create(engine)
+    Index("ix_eval_tx_receiver_timestamp", TransactionRow.receiver_account_id, TransactionRow.timestamp).create(engine)
     try:
         with Session(engine) as session:
             session.add_all([
@@ -113,7 +115,8 @@ def evaluate_dataset(input_dir: Path, output_dir: Path) -> dict:
                 transaction_rows,
                 key=lambda row: (_dt(row.timestamp.isoformat()), row.transaction_id),
             )
-            for row in ordered:
+            all_findings: list[dict] = []
+            for index, row in enumerate(ordered, start=1):
                 event_time = _dt(row.timestamp.isoformat())
                 event = TransactionCreatedEvent.model_validate({
                     "event_id": str(uuid5(NAMESPACE_URL, f"sentinel-aml-offline:{row.transaction_id}")),
@@ -133,12 +136,10 @@ def evaluate_dataset(input_dir: Path, output_dir: Path) -> dict:
                     },
                 })
                 findings = evaluate_aml_event(session, event)
-                persist_aml_findings(session, event, findings)
+                all_findings.extend(findings)
+                if index % 1000 == 0:
+                    print(f"  evaluated {index:,}/{len(ordered):,} transactions; findings={len(all_findings):,}", flush=True)
 
-            session.flush()
-            all_findings = session.scalars(
-                select(AMLFindingRow).where(AMLFindingRow.rule_version == RULE_VERSION)
-            ).all()
             transaction_data = [
                 {
                     "transaction_id": row.transaction_id,
@@ -148,8 +149,8 @@ def evaluate_dataset(input_dir: Path, output_dir: Path) -> dict:
                 for row in transaction_rows
             ]
             finding_data = [
-                {"transaction_id": row.transaction_id, "typology": row.typology}
-                for row in all_findings
+                {"transaction_id": item["transaction_id"], "typology": item["typology"]}
+                for item in all_findings
             ]
 
         report, details = build_aml_evaluation_report(
