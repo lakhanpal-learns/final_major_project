@@ -130,7 +130,7 @@ export default function DashboardPage() {
       <section className="main-area">
         <header className="topbar">
           <div className="breadcrumb">Sentinel <span>/</span> Monitoring <span>/</span> <strong>{workspace === "data-lake" ? "Data lake" : "Fraud monitoring"}</strong></div>
-          <div className="top-actions"><span className="environment">LOCAL · SYNTHETIC DATA</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
+          <div className="top-actions"><span className="environment">LOCAL · SYNTHETIC DATA</span>{workspace === "data-lake" && <button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button>}</div>
         </header>
 
         <div className="content">
