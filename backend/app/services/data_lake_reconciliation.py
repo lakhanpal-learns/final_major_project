@@ -9,7 +9,10 @@ from typing import Any
 import pyarrow.parquet as pq
 
 def _rows(root: Path) -> list[dict[str, Any]]:
-    return [row for path in sorted(root.rglob("*.parquet")) for row in pq.read_table(path).to_pylist()] if root.exists() else []
+    if not root.exists():
+        return []
+    paths = [root] if root.is_file() else sorted(root.rglob("*.parquet"))
+    return [row for path in paths for row in pq.read_table(path).to_pylist()]
 
 def _key(row: dict[str, Any]) -> tuple[str, int, int]:
     return str(row["source_topic"]), int(row["source_partition"]), int(row["source_offset"])
@@ -54,9 +57,9 @@ def run_data_lake_reconciliation(bronze_root, silver_root, quarantine_root, gold
         if not root.exists():
             raise FileNotFoundError(f"{label} directory does not exist: {root}")
     bronze, silver, quarantine = (_rows(roots[name]) for name in ("Bronze", "Silver", "Quarantine"))
-    daily = _rows(roots["Gold"] / "daily_transactions")
-    channel = _rows(roots["Gold"] / "channel_transactions")
-    account = _rows(roots["Gold"] / "account_activity")
+    daily = _rows(roots["Gold"] / "daily_transactions.parquet")
+    channel = _rows(roots["Gold"] / "channel_transactions.parquet")
+    account = _rows(roots["Gold"] / "account_activity.parquet")
     bk, sk, qk = ([_key(row) for row in values] for values in (bronze, silver, quarantine))
     bs, ss, qs = set(bk), set(sk), set(qk)
     silver_unique = {key: row for key, row in zip(sk, silver)}
