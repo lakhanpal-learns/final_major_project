@@ -1,0 +1,58 @@
+{
+  "dataset_type": "synthetic",
+  "generated_at_utc": "2026-11-29T03:53:33.757729+00:00",
+  "parameters": {
+    "customer_count": 1000,
+    "normal_count": 20000,
+    "fraud_count": 1000,
+    "aml_count": 1000,
+    "registry_seed": 42,
+    "transaction_seed": 99
+  },
+  "counts": {
+    "customers": 1000,
+    "accounts": 1100,
+    "transaction_count": 21999,
+    "normal_only": 20000,
+    "fraud_only": 999,
+    "aml_only": 999,
+    "fraud_and_aml": 1,
+    "label_combinations": {
+      "fraud_0_aml_0": 20000,
+      "fraud_0_aml_1": 999,
+      "fraud_1_aml_0": 999,
+      "fraud_1_aml_1": 1
+    }
+  },
+  "fraud_scenario_counts": {
+    "CROSS_DOMAIN_ACCOUNT_MISUSE": 1,
+    "HIGH_VALUE_BEHAVIORAL_DEVIATION": 174,
+    "LOW_VALUE_HIGH_VELOCITY": 147,
+    "MULTI_RECIPIENT_BURST": 168,
+    "RAPID_REPEATED_TRANSFERS": 166,
+    "REPEATED_BENEFICIARY_BURST": 171,
+    "UNUSUAL_TIME_CHANNEL_ACTIVITY": 173
+  },
+  "aml_typology_counts": {
+    "CIRCULAR_TRANSFER": 198,
+    "FAN_IN": 203,
+    "FAN_OUT": 198,
+    "LAYERING": 198,
+    "STRUCTURING": 203
+  },
+  "time_range": {
+    "first_transaction": "2025-01-01T00:01:14+00:00",
+    "last_transaction": "2025-01-30T23:54:00+00:00"
+  },
+  "files": [
+    "customers.csv",
+    "accounts.csv",
+    "transactions.csv"
+  ],
+  "limitations": [
+    "All records and labels are synthetic and generated from predefined rules.",
+    "Configured class counts are experiment parameters, not real-world prevalence.",
+    "Good model generalization is not established by dataset size or this audit.",
+    "The generator models transfers, not a complete bank product/event lifecycle."
+  ]
+}

@@ -13,84 +13,84 @@
     "STRUCTURING": 5
   },
   "predicted_typology_finding_counts": {
-    "CIRCULAR_TRANSFER": 334,
-    "FAN_IN": 348,
-    "FAN_OUT": 356,
-    "LAYERING": 664,
-    "STRUCTURING": 374
+    "CIRCULAR_TRANSFER": 10,
+    "FAN_IN": 468,
+    "FAN_OUT": 481,
+    "LAYERING": 228,
+    "STRUCTURING": 628
   },
   "overall_transaction_metrics": {
-    "tp": 20,
-    "fp": 709,
-    "fn": 5,
-    "tn": 469,
-    "precision": 0.027434842249657063,
-    "recall": 0.8,
-    "f1": 0.05305039787798409,
-    "specificity": 0.39813242784380304
+    "tp": 19,
+    "fp": 661,
+    "fn": 6,
+    "tn": 517,
+    "precision": 0.027941176470588237,
+    "recall": 0.76,
+    "f1": 0.05390070921985816,
+    "specificity": 0.4388794567062818
   },
-  "normal_transactions_flagged": 709,
-  "exact_typology_match_transactions": 15,
+  "normal_transactions_flagged": 661,
+  "exact_typology_match_transactions": 17,
   "per_typology": {
     "STRUCTURING": {
       "ground_truth_positive": 5,
-      "predicted_positive": 374,
-      "tp": 3,
-      "fp": 371,
-      "fn": 2,
-      "tn": 827,
-      "precision": 0.008021390374331552,
-      "recall": 0.6,
-      "f1": 0.0158311345646438,
-      "specificity": 0.6903171953255426
+      "predicted_positive": 628,
+      "tp": 5,
+      "fp": 623,
+      "fn": 0,
+      "tn": 575,
+      "precision": 0.007961783439490446,
+      "recall": 1.0,
+      "f1": 0.01579778830963665,
+      "specificity": 0.47996661101836396
     },
     "FAN_IN": {
       "ground_truth_positive": 5,
-      "predicted_positive": 348,
-      "tp": 3,
-      "fp": 345,
-      "fn": 2,
-      "tn": 853,
-      "precision": 0.008620689655172414,
-      "recall": 0.6,
-      "f1": 0.0169971671388102,
-      "specificity": 0.7120200333889817
+      "predicted_positive": 468,
+      "tp": 5,
+      "fp": 463,
+      "fn": 0,
+      "tn": 735,
+      "precision": 0.010683760683760684,
+      "recall": 1.0,
+      "f1": 0.021141649048625793,
+      "specificity": 0.6135225375626043
     },
     "FAN_OUT": {
       "ground_truth_positive": 5,
-      "predicted_positive": 356,
-      "tp": 3,
-      "fp": 353,
-      "fn": 2,
-      "tn": 845,
-      "precision": 0.008426966292134831,
-      "recall": 0.6,
-      "f1": 0.01662049861495845,
-      "specificity": 0.7053422370617696
+      "predicted_positive": 481,
+      "tp": 5,
+      "fp": 476,
+      "fn": 0,
+      "tn": 722,
+      "precision": 0.010395010395010396,
+      "recall": 1.0,
+      "f1": 0.020576131687242802,
+      "specificity": 0.6026711185308848
     },
     "LAYERING": {
       "ground_truth_positive": 5,
-      "predicted_positive": 664,
-      "tp": 5,
-      "fp": 659,
-      "fn": 0,
-      "tn": 539,
-      "precision": 0.007530120481927711,
-      "recall": 1.0,
-      "f1": 0.014947683109118086,
-      "specificity": 0.44991652754590983
+      "predicted_positive": 228,
+      "tp": 2,
+      "fp": 226,
+      "fn": 3,
+      "tn": 972,
+      "precision": 0.008771929824561403,
+      "recall": 0.4,
+      "f1": 0.017167381974248927,
+      "specificity": 0.8113522537562604
     },
     "CIRCULAR_TRANSFER": {
       "ground_truth_positive": 5,
-      "predicted_positive": 334,
-      "tp": 1,
-      "fp": 333,
-      "fn": 4,
-      "tn": 865,
-      "precision": 0.0029940119760479044,
-      "recall": 0.2,
-      "f1": 0.005899705014749263,
-      "specificity": 0.7220367278797997
+      "predicted_positive": 10,
+      "tp": 0,
+      "fp": 10,
+      "fn": 5,
+      "tn": 1188,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "specificity": 0.991652754590985
     }
   },
   "limitations": [
@@ -99,5 +99,6 @@
     "A rule finding is an investigation lead, not proof of suspicious activity.",
     "The report measures this processed cohort and does not establish production performance."
   ],
-  "generated_at_utc": "2026-11-28T14:47:04.535752+00:00"
+  "rule_version": "aml_rules_v2",
+  "generated_at_utc": "2026-11-29T03:50:23.640901+00:00"
 }
