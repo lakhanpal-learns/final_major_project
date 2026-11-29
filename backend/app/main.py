@@ -5,10 +5,17 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_transactions_per_second
-from app.db.database import create_db_engine, create_session_factory
+from app.db.database import create_db_engine, create_schema, create_session_factory
+from app.services.fraud_investigations import (
+    create_investigation,
+    get_investigation,
+    list_investigations,
+    update_investigation,
+)
 from app.services.fraud_monitoring import (
     get_fraud_prediction,
     get_fraud_summary,
@@ -120,6 +127,92 @@ async def stop_simulation() -> dict[str, object]:
         return _live_engine.stop()
     except TimeoutError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+class InvestigationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    transaction_id: str = Field(min_length=1, max_length=32)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=4000)
+
+
+class InvestigationUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: str | None = Field(default=None, pattern="^(OPEN|UNDER_REVIEW|CLOSED)$")
+    assigned_to: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=4000)
+
+
+@app.post("/fraud/investigations", status_code=201, tags=["Fraud Investigation"])
+def open_fraud_investigation(payload: InvestigationCreateRequest) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            try:
+                return create_investigation(
+                    session, transaction_id=payload.transaction_id,
+                    assigned_to=payload.assigned_to, note=payload.note,
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except (ValueError, FileExistsError) as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/fraud/investigations", tags=["Fraud Investigation"])
+def fraud_investigation_list(
+    status: str | None = Query(default=None, pattern="^(OPEN|UNDER_REVIEW|CLOSED)$"),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            return list_investigations(session, status=status, limit=limit, offset=offset)
+    finally:
+        engine.dispose()
+
+
+@app.get("/fraud/investigations/{investigation_id}", tags=["Fraud Investigation"])
+def fraud_investigation_detail(investigation_id: str) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            result = get_investigation(session, investigation_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Investigation not found")
+            return result
+    finally:
+        engine.dispose()
+
+
+@app.patch("/fraud/investigations/{investigation_id}", tags=["Fraud Investigation"])
+def update_fraud_investigation(
+    investigation_id: str, payload: InvestigationUpdateRequest
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            try:
+                result = update_investigation(
+                    session, investigation_id=investigation_id, status=payload.status,
+                    assigned_to=payload.assigned_to,
+                    update_assignee="assigned_to" in payload.model_fields_set,
+                    note=payload.note,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            if result is None:
+                raise HTTPException(status_code=404, detail="Investigation not found")
+            return result
+    finally:
+        engine.dispose()
 
 
 def _data_lake_paths() -> dict[str, Path]:
