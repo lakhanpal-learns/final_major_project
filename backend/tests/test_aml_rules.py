@@ -23,7 +23,7 @@ def factory():
     now = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
     with Session.begin() as session:
         session.add(CustomerRow(customer_id="CUS1", full_name="Test", customer_type="PERSON", city="Mohali", created_at=now))
-        for account in ("A1", "A2", "A3", "A4", "A5"):
+        for account in ("A1", "A2", "A3", "A4", "A5", "A6"):
             session.add(AccountRow(account_id=account, account_number=f"000{account}", customer_id="CUS1",
                 account_type="SAVINGS", currency="INR", balance=Decimal("1000000"), status="ACTIVE", opened_at=now))
     yield Session, now
@@ -94,6 +94,22 @@ def test_detects_cycle_closure(factory):
     with Session() as s:
         found = evaluate_aml_event(s, make_event("CURRENT", "A1", "A2", 1000, now))
     assert "CIRCULAR_TRANSFER" in {item["typology"] for item in found}
+
+
+def test_detects_six_edge_cycle_closure(factory):
+    Session, now = factory
+    with Session.begin() as s:
+        add_tx(s, "C1", "A1", "A2", 20000, now - timedelta(minutes=50))
+        add_tx(s, "C2", "A2", "A3", 19400, now - timedelta(minutes=40))
+        add_tx(s, "C3", "A3", "A4", 18818, now - timedelta(minutes=30))
+        add_tx(s, "C4", "A4", "A5", 18253, now - timedelta(minutes=20))
+        add_tx(s, "C5", "A5", "A6", 17705, now - timedelta(minutes=10))
+        add_tx(s, "CURRENT", "A6", "A1", 17174, now)
+    with Session() as s:
+        found = evaluate_aml_event(s, make_event("CURRENT", "A6", "A1", 17174, now))
+    cycle_findings = [item for item in found if item["typology"] == "CIRCULAR_TRANSFER"]
+    assert cycle_findings
+    assert len(cycle_findings[0]["evidence"]["prior_path_transaction_ids"]) == 5
 
 
 def test_does_not_use_same_timestamp_future_or_label_metadata(factory):
