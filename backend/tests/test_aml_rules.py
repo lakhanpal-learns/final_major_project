@@ -80,7 +80,7 @@ def test_detects_pass_through_layering(factory):
         add_tx(s, "IN3", "A3", "A4", 4800, now - timedelta(minutes=5))
         add_tx(s, "OUT", "A4", "A5", 4700, now)
     with Session() as s:
-        found = evaluate_aml_event(s, make_event("OUT", "A2", "A3", 4900, now))
+        found = evaluate_aml_event(s, make_event("OUT", "A4", "A5", 4700, now))
     assert "LAYERING" in {item["typology"] for item in found}
 
 
@@ -113,7 +113,7 @@ def test_consumer_persists_inbox_and_findings_idempotently(factory):
         add_tx(s, "IN1", "A1", "A2", 5000, now - timedelta(minutes=10))
         add_tx(s, "IN2", "A2", "A3", 4900, now - timedelta(minutes=5))
         add_tx(s, "CURRENT", "A3", "A4", 4800, now)
-    event = make_event("CURRENT", "A3", "A4", 4900, now)
+    event = make_event("CURRENT", "A3", "A4", 4800, now)
     raw = json.dumps(event.model_dump(mode="json"))
     assert process_aml_message(Session, value=raw).startswith("processed:")
     assert process_aml_message(Session, value=raw) == "duplicate"
