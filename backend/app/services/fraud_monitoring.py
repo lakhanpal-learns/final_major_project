@@ -119,15 +119,13 @@ def _apply_filters(
 
 def get_fraud_summary(session: Session) -> dict[str, Any]:
     """Summarize stored predictions; these counts are not confirmed fraud outcomes."""
-    count, flagged, average, last_prediction = session.execute(
+    count, average, last_prediction = session.execute(
         select(
             func.count(FraudPredictionRow.transaction_id),
-            func.coalesce(func.sum(FraudPredictionRow.predicted_is_fraud.cast(type_=None)), 0),
             func.avg(FraudPredictionRow.fraud_probability),
             func.max(FraudPredictionRow.created_at),
         )
     ).one()
-    # Use an explicit boolean count because database boolean casts differ by dialect.
     flagged_count = session.scalar(
         select(func.count()).select_from(FraudPredictionRow).where(
             FraudPredictionRow.predicted_is_fraud.is_(True)
