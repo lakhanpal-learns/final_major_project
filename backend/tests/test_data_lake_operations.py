@@ -72,7 +72,9 @@ def test_status_reports_healthy_layers_and_partition_offsets(tmp_path):
 
 def test_status_reports_degraded_when_bronze_record_is_not_processed(tmp_path):
     paths = _fixture_lake(tmp_path)
-    # Replace Silver with an empty valid Silver file to represent pending work.
+    # Remove the original processed record, then leave an empty Silver file.
+    for existing in paths[1].rglob("*.parquet"):
+        existing.unlink()
     _write(paths[1] / "silver.parquet", [], SILVER_SCHEMA)
 
     report = inspect_data_lake(*paths)
