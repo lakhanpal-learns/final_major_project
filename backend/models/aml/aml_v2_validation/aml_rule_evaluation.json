@@ -1,0 +1,106 @@
+{
+  "evaluation_scope": "distinct transactions present in aml_event_inbox only",
+  "evaluated_transactions": 21999,
+  "total_ledger_transactions": 21999,
+  "ledger_transaction_coverage": 1.0,
+  "inbox_events": 21999,
+  "ground_truth_aml_positive_transactions": 1000,
+  "ground_truth_typology_counts": {
+    "CIRCULAR_TRANSFER": 198,
+    "FAN_IN": 203,
+    "FAN_OUT": 198,
+    "LAYERING": 198,
+    "STRUCTURING": 203
+  },
+  "predicted_typology_finding_counts": {
+    "CIRCULAR_TRANSFER": 192,
+    "FAN_IN": 208,
+    "FAN_OUT": 592,
+    "LAYERING": 395,
+    "STRUCTURING": 243
+  },
+  "overall_transaction_metrics": {
+    "tp": 995,
+    "fp": 209,
+    "fn": 5,
+    "tn": 20790,
+    "precision": 0.8264119601328903,
+    "recall": 0.995,
+    "f1": 0.9029038112522685,
+    "specificity": 0.9900471451021478
+  },
+  "normal_transactions_flagged": 209,
+  "exact_typology_match_transactions": 990,
+  "per_typology": {
+    "STRUCTURING": {
+      "ground_truth_positive": 203,
+      "predicted_positive": 243,
+      "tp": 203,
+      "fp": 40,
+      "fn": 0,
+      "tn": 21756,
+      "precision": 0.8353909465020576,
+      "recall": 1.0,
+      "f1": 0.9103139013452916,
+      "specificity": 0.9981648008808955
+    },
+    "FAN_IN": {
+      "ground_truth_positive": 203,
+      "predicted_positive": 208,
+      "tp": 203,
+      "fp": 5,
+      "fn": 0,
+      "tn": 21791,
+      "precision": 0.9759615384615384,
+      "recall": 1.0,
+      "f1": 0.9878345498783455,
+      "specificity": 0.999770600110112
+    },
+    "FAN_OUT": {
+      "ground_truth_positive": 198,
+      "predicted_positive": 592,
+      "tp": 196,
+      "fp": 396,
+      "fn": 2,
+      "tn": 21405,
+      "precision": 0.3310810810810811,
+      "recall": 0.98989898989899,
+      "f1": 0.49620253164556966,
+      "specificity": 0.9818356956102932
+    },
+    "LAYERING": {
+      "ground_truth_positive": 198,
+      "predicted_positive": 395,
+      "tp": 196,
+      "fp": 199,
+      "fn": 2,
+      "tn": 21602,
+      "precision": 0.4962025316455696,
+      "recall": 0.98989898989899,
+      "f1": 0.6610455311973018,
+      "specificity": 0.990871978349617
+    },
+    "CIRCULAR_TRANSFER": {
+      "ground_truth_positive": 198,
+      "predicted_positive": 192,
+      "tp": 192,
+      "fp": 0,
+      "fn": 6,
+      "tn": 21801,
+      "precision": 1.0,
+      "recall": 0.9696969696969697,
+      "f1": 0.9846153846153847,
+      "specificity": 1.0
+    }
+  },
+  "limitations": [
+    "Evaluation is limited to distinct transactions present in the AML inbox.",
+    "Synthetic labels are generator-defined ground truth, not real-world confirmed laundering.",
+    "A rule finding is an investigation lead, not proof of suspicious activity.",
+    "The report measures this processed cohort and does not establish production performance."
+  ],
+  "rule_version": "aml_rules_v3",
+  "dataset_source": "C:\\Users\\I Love My INDIA\\Documents\\GitHub\\final_major_project\\backend\\data\\raw\\aml_v2_validation",
+  "evaluation_mode": "isolated in-memory SQLite; no PostgreSQL/Kafka access",
+  "generated_at_utc": "2026-11-29T04:39:41.154955+00:00"
+}
