@@ -33,3 +33,4 @@ pytest.ini
 
 # Generated local fraud model artifacts
 /backend/models/fraud/
+/backend/data/lake/
