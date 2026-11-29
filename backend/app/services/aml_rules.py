@@ -180,7 +180,7 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
         ):
             base = _finding(
                 "STRUCTURING", sender, recipients,
-                {"window_hours": 24, "transaction_count": len(rows),
+                {"window_minutes": 60, "transaction_count": len(rows),
                  "distinct_recipients": len(recipients), "aggregate_amount": str(total),
                  "pattern_transaction_ids": [row.transaction_id for row in rows],
                  "maximum_single_amount": str(STRUCTURING_MAX_SINGLE),
@@ -193,7 +193,7 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
     # A single unrelated inbound/outbound pair is too weak to alert on.
     def find_layering_chain(node: str, latest_time: datetime, latest_amount: Decimal,
                             reverse_path: list[TransactionRow]) -> list[TransactionRow] | None:
-        if len(reverse_path) >= MIN_LAYERING_EDGES - 1:
+        if len(reverse_path) >= 4:
             return list(reversed(reverse_path))
         used_ids = {item.transaction_id for item in reverse_path}
         candidates = [
@@ -203,6 +203,7 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
             and row.transaction_id not in used_ids
         ]
         candidates.sort(key=lambda row: (_utc(row.timestamp), row.transaction_id), reverse=True)
+        best_path = None
         for row in candidates:
             previous_amount = Decimal(row.amount)
             if previous_amount <= 0:
@@ -211,13 +212,15 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
             if not PASS_THROUGH_MIN_RATIO <= ratio <= PASS_THROUGH_MAX_RATIO:
                 continue
             candidate_path = reverse_path + [row]
-            if len(candidate_path) >= MIN_LAYERING_EDGES - 1:
-                return list(reversed(candidate_path))
             found = find_layering_chain(
                 row.sender_account_id, _utc(row.timestamp), previous_amount, candidate_path
             )
-            if found:
-                return found
+            if found and (best_path is None or len(found) > len(best_path)):
+                best_path = found
+        if best_path:
+            return best_path
+        if len(reverse_path) >= MIN_LAYERING_EDGES - 1:
+            return list(reversed(reverse_path))
         return None
 
     layering_path = find_layering_chain(sender, event_time, amount, [])
