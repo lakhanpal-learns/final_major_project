@@ -6,3 +6,4 @@ kafka-python>=2.0,<3.0
 scikit-learn>=1.5,<2.0
 pandas>=2.2,<4.0
 joblib>=1.4,<2.0
+pyarrow>=18,<25
