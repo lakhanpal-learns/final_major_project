@@ -47,13 +47,13 @@ def _fixture_lake(root: Path):
     }], DAILY_SCHEMA)
     _write(gold / "channel_transactions.parquet", [{
         "transaction_date_utc": timestamp.date(), "channel": "UPI", "currency": "INR",
-        "transaction_count": 1, "total_amount": "100.00", "average_amount": "100.000000",
+        "transaction_count": 1, "total_amount": Decimal("100.00"), "average_amount": Decimal("100.000000"),
     }], CHANNEL_SCHEMA)
     _write(gold / "account_activity.parquet", [
         {"account_id": "ACC1", "direction": "OUTGOING", "transaction_count": 1,
-         "total_amount": "100.00", "average_amount": "100.000000", "currency": "INR"},
+         "total_amount": Decimal("100.00"), "average_amount": Decimal("100.000000"), "currency": "INR"},
         {"account_id": "ACC2", "direction": "INCOMING", "transaction_count": 1,
-         "total_amount": "100.00", "average_amount": "100.000000", "currency": "INR"},
+         "total_amount": Decimal("100.00"), "average_amount": Decimal("100.000000"), "currency": "INR"},
     ], ACCOUNT_SCHEMA)
     return bronze, silver, quarantine, gold
 
