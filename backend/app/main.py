@@ -3,11 +3,16 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_transactions_per_second
 from app.db.database import create_db_engine, create_session_factory
+from app.services.fraud_monitoring import (
+    get_fraud_prediction,
+    get_fraud_summary,
+    list_fraud_predictions,
+)
 from app.services.live_banking_engine import LiveBankingEngine
 from app.services.data_lake_operations import inspect_data_lake
 from app.services.data_lake_reconciliation import run_data_lake_reconciliation
@@ -126,6 +131,82 @@ def _data_lake_paths() -> dict[str, Path]:
         "quarantine": Path(os.getenv("SENTINEL_QUARANTINE_DIR", str(lake / "quarantine"))),
         "gold": Path(os.getenv("SENTINEL_GOLD_DIR", str(lake / "gold"))),
     }
+
+
+@app.get("/fraud/summary", tags=["Fraud Monitoring"])
+def fraud_monitoring_summary() -> dict[str, object]:
+    """Return aggregate counts from persisted fraud predictions."""
+    engine = create_db_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        with session_factory() as session:
+            return get_fraud_summary(session)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read fraud monitoring summary: {exc}"
+        ) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/fraud/predictions", tags=["Fraud Monitoring"])
+def fraud_prediction_list(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    predicted_is_fraud: bool | None = Query(default=None),
+    min_probability: float | None = Query(default=None, ge=0, le=1),
+    max_probability: float | None = Query(default=None, ge=0, le=1),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
+    since: datetime | None = Query(default=None),
+    until: datetime | None = Query(default=None),
+) -> dict[str, object]:
+    """Return paginated predictions joined to canonical transaction/account data."""
+    if min_probability is not None and max_probability is not None and min_probability > max_probability:
+        raise HTTPException(status_code=422, detail="min_probability must not exceed max_probability")
+    if since is not None and until is not None and since > until:
+        raise HTTPException(status_code=422, detail="since must not be later than until")
+    engine = create_db_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        with session_factory() as session:
+            return list_fraud_predictions(
+                session,
+                limit=limit,
+                offset=offset,
+                predicted_is_fraud=predicted_is_fraud,
+                min_probability=min_probability,
+                max_probability=max_probability,
+                search=search,
+                since=since,
+                until=until,
+            )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read fraud predictions: {exc}"
+        ) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/fraud/predictions/{transaction_id}", tags=["Fraud Monitoring"])
+def fraud_prediction_detail(transaction_id: str) -> dict[str, object]:
+    """Return one persisted prediction and its canonical transaction context."""
+    engine = create_db_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        with session_factory() as session:
+            result = get_fraud_prediction(session, transaction_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Fraud prediction not found")
+            return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read fraud prediction: {exc}"
+        ) from exc
+    finally:
+        engine.dispose()
 
 
 @app.get("/data-lake/status", tags=["Data Lake"])
