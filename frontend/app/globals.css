@@ -57,3 +57,61 @@ h1{font:800 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:6px}
 footer{display:flex;justify-content:space-between;color:#9aa3b1;font-size:10px;padding:6px 1px 0}footer span{font-family:'DM Mono',monospace;font-size:9px}
 @media(max-width:1100px){.sidebar{width:195px}.content{padding:28px 24px}.topbar{padding:0 24px}.layer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two-column{grid-template-columns:1fr}}
 @media(max-width:700px){.sidebar{display:none}.topbar{height:58px;padding:0 15px}.content{padding:23px 14px}.page-heading{align-items:flex-start;gap:12px;flex-direction:column}.updated{display:none}.environment{display:none}.status-strip{align-items:flex-start;gap:15px;flex-direction:column}.status-meta{border-left:0;border-top:1px solid var(--line);padding:12px 0 0;width:100%}.layer-grid{gap:9px}.layer-card{padding:13px}.layer-number{font-size:21px}.infra-grid{grid-template-columns:1fr}footer{gap:8px;flex-direction:column}}
+
+
+/* Fraud monitoring workspace */
+.nav-button{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
+.nav-button:focus-visible,.transaction-link:focus-visible{outline:2px solid #8295ff;outline-offset:2px}
+.fraud-heading-actions{display:flex;align-items:center;gap:15px}
+.fraud-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:17px}
+.fraud-stat-card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:17px 18px;box-shadow:0 3px 12px #17203304}
+.fraud-stat-card>span,.fraud-stat-card small{display:block;color:var(--muted);font-size:10px}
+.fraud-stat-card>strong{display:block;font:800 25px Manrope,sans-serif;letter-spacing:-.7px;margin:8px 0 5px}
+.fraud-stat-card>strong.fraud-number{color:var(--red)}
+.fraud-overview-panel{margin-bottom:16px}
+.distribution-track{height:12px;display:flex;overflow:hidden;border-radius:20px;background:#edf0f5;gap:2px}
+.distribution-fraud{background:#d65a63;min-width:0}
+.distribution-clear{background:#24a47c;min-width:0}
+.distribution-legend{display:flex;align-items:center;gap:23px;flex-wrap:wrap;margin-top:13px;color:#69758a;font-size:10px}
+.distribution-legend span{display:flex;align-items:center;gap:6px}
+.distribution-legend strong{color:#344158;font-family:'DM Mono',monospace;font-weight:500}
+.distribution-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend-fraud{background:#d65a63}.legend-clear{background:#24a47c}
+.fraud-meta-row{display:flex;gap:30px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:15px;padding-top:12px;color:#8993a4;font-size:10px}
+.fraud-meta-row strong{color:#46536a;font-weight:600;margin-left:5px}
+.fraud-list-panel{margin-bottom:16px}
+.fraud-toolbar{display:flex;justify-content:space-between;gap:12px;margin-bottom:14px}
+.fraud-search{display:flex;gap:8px;flex:1;max-width:590px}
+.fraud-search input,.fraud-toolbar select{height:37px;border:1px solid #dce2eb;border-radius:8px;background:#fff;padding:0 11px;color:#33415a;font:12px 'DM Sans',sans-serif}
+.fraud-search input{flex:1;min-width:100px}
+.fraud-toolbar select{min-width:160px}
+.fraud-table{min-width:930px}
+.fraud-table td{vertical-align:middle}
+.transaction-link{border:0;background:none;padding:0;color:#3859d7;font:600 11px 'DM Mono',monospace;cursor:pointer}
+.transaction-link:hover{text-decoration:underline}
+.amount-cell{font:600 11px 'DM Mono',monospace;color:#344158}
+.party-name{font-size:11px;color:#46536a}
+.probability-cell{min-width:90px}
+.probability-cell strong{display:block;font:600 11px 'DM Mono',monospace;color:#344158;margin-bottom:5px}
+.probability-cell>span{display:block;height:4px;background:#edf0f5;border-radius:5px;overflow:hidden}
+.probability-cell i{display:block;height:100%;background:#d65a63;border-radius:5px}
+.decision-tag{display:inline-block;border-radius:5px;padding:5px 7px;font:500 8px 'DM Mono',monospace;white-space:nowrap}
+.decision-fraud{background:#fff0f0;color:#bf4650}.decision-clear{background:#e8f7f1;color:#16845f}
+.date-cell{font-size:10px;white-space:nowrap}
+.selected-row{background:#f6f8ff}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:5px;padding-top:13px;color:#8490a3;font-size:10px}
+.pagination>div{display:flex;align-items:center;gap:10px}
+.pagination .refresh-button{padding:7px 10px;font-size:10px}
+.prediction-detail-panel{margin-bottom:15px}
+.detail-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.detail-summary>div{background:#f7f8fb;border:1px solid #edf0f5;border-radius:8px;padding:12px}
+.detail-summary span,.detail-columns p span{display:block;color:#8490a3;font-size:9px;margin-bottom:6px}
+.detail-summary strong{font:600 12px 'DM Mono',monospace;color:#39465d}
+.detail-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.detail-columns>div{border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.detail-columns h3{font:700 12px Manrope,sans-serif;margin-bottom:12px}
+.detail-columns p{display:flex;justify-content:space-between;gap:10px;margin:0 0 10px}
+.detail-columns p strong{font-size:10px;color:#46536a;text-align:right;overflow-wrap:anywhere}
+.fraud-disclaimer{background:#fff8e9;border-left:3px solid #d8a84b;border-radius:0 6px 6px 0;padding:11px 13px;color:#80632e;font-size:10px;line-height:1.55;margin:0 0 17px}
+@media(max-width:1100px){.fraud-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.fraud-heading-actions{width:100%;justify-content:space-between}.fraud-stat-grid{gap:8px}.fraud-stat-card{padding:13px}.fraud-stat-card>strong{font-size:21px}.fraud-toolbar{flex-direction:column}.fraud-search{max-width:none}.fraud-toolbar select{width:100%}.distribution-legend{gap:10px;flex-direction:column;align-items:flex-start}.detail-columns{grid-template-columns:1fr}.pagination{align-items:flex-start;flex-direction:column}.pagination>div{width:100%;justify-content:space-between}}
