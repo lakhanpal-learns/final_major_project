@@ -1,10 +1,15 @@
 """Sentinel API application entry point and local simulation controls."""
 
+import os
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 
 from app.config import get_transactions_per_second
 from app.db.database import create_db_engine, create_session_factory
 from app.services.live_banking_engine import LiveBankingEngine
+from app.services.data_lake_operations import inspect_data_lake
+from app.services.data_lake_reconciliation import run_data_lake_reconciliation
 
 app = FastAPI(
     title="Sentinel Banking Intelligence API",
@@ -94,3 +99,67 @@ async def stop_simulation() -> dict[str, object]:
         return _live_engine.stop()
     except TimeoutError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _data_lake_paths() -> dict[str, Path]:
+    """Resolve data-lake directories using the same environment overrides as the CLIs."""
+    backend = Path(__file__).resolve().parents[1]
+    lake = backend / "data" / "lake"
+    return {
+        "bronze": Path(os.getenv("SENTINEL_BRONZE_DIR", str(lake / "bronze"))),
+        "silver": Path(os.getenv("SENTINEL_SILVER_DIR", str(lake / "silver"))),
+        "quarantine": Path(os.getenv("SENTINEL_QUARANTINE_DIR", str(lake / "quarantine"))),
+        "gold": Path(os.getenv("SENTINEL_GOLD_DIR", str(lake / "gold"))),
+    }
+
+
+@app.get("/data-lake/status", tags=["Data Lake"])
+def data_lake_status() -> dict[str, object]:
+    """Return live filesystem-backed layer health and partition progress."""
+    paths = _data_lake_paths()
+    try:
+        return inspect_data_lake(
+            paths["bronze"], paths["silver"], paths["quarantine"], paths["gold"]
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to inspect data lake: {exc}"
+        ) from exc
+
+
+@app.get("/data-lake/quality", tags=["Data Lake"])
+def data_lake_quality() -> dict[str, object]:
+    """Run read-only cross-layer reconciliation and return the current quality report."""
+    paths = _data_lake_paths()
+    try:
+        return run_data_lake_reconciliation(
+            paths["bronze"], paths["silver"], paths["quarantine"], paths["gold"]
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to reconcile data lake: {exc}"
+        ) from exc
+
+
+@app.get("/data-lake/recovery-policy", tags=["Data Lake"])
+def data_lake_recovery_policy() -> dict[str, object]:
+    """Describe supported recovery safeguards; recovery is deliberately not API-triggered."""
+    return {
+        "recovery_command": "python -m app.recover_data_lake",
+        "execution_via_api": False,
+        "policy": {
+            "existing_complete_silver_quarantine_pairs": "SKIPPED",
+            "incomplete_silver_quarantine_pairs": "FAIL_CLOSED",
+            "bronze_source_files": "PRESERVED",
+            "automatic_file_deletion": False,
+            "sequence": [
+                "reprocess_bronze_into_silver_and_quarantine",
+                "rebuild_gold_aggregates",
+                "run_cross_layer_reconciliation",
+            ],
+        },
+        "note": (
+            "Recovery can rewrite derived Silver and Gold files. It remains an "
+            "operator-invoked CLI action; this unauthenticated API exposes policy only."
+        ),
+    }
