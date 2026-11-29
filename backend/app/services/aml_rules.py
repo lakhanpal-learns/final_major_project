@@ -1,6 +1,6 @@
 """Versioned, explainable AML typology rules for Sentinel.
 
-V2 uses stronger multi-event evidence. These are synthetic academic heuristics,
+V3 uses multi-event evidence, including five-edge prior paths for six-edge cycles. These are synthetic academic heuristics,
 not regulatory thresholds or proof of money laundering.
 """
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _finding(typology: str, subject: str, related: set[str], evidence: dict[str,
 
 
 def _ordered_path(
-    rows: list[TransactionRow], start: str, target: str, *, max_hops: int = 4
+    rows: list[TransactionRow], start: str, target: str, *, max_hops: int = 6
 ) -> list[TransactionRow] | None:
     """Find a strictly time-ordered path; one edge cannot be reused."""
     ordered = sorted(rows, key=lambda row: (_utc(row.timestamp), row.transaction_id))
