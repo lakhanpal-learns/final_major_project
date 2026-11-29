@@ -17,15 +17,21 @@ from sqlalchemy.orm import Session
 from app.db.tables import TransactionRow
 from app.models.events import TransactionCreatedEvent
 
-RULE_VERSION = "aml_rules_v2"
+RULE_VERSION = "aml_rules_v3"
 FAN_WINDOW = timedelta(minutes=60)
 LOOKBACK = timedelta(hours=24)
 LAYERING_WINDOW = timedelta(hours=2)
 MIN_COUNTERPARTIES = 4
-FAN_MIN_AGGREGATE = Decimal("100000.00")
-STRUCTURING_MAX_SINGLE = Decimal("100000.00")
+FAN_MIN_EDGE = Decimal("30000.00")
+FAN_MAX_EDGE = Decimal("120000.00")
+FAN_MIN_AGGREGATE = Decimal("180000.00")
+STRUCTURING_MIN_EDGE = Decimal("15000.00")
+STRUCTURING_MAX_SINGLE = Decimal("50000.00")
 STRUCTURING_MIN_TOTAL = Decimal("100000.00")
 STRUCTURING_MIN_COUNT = 4
+STRUCTURING_WINDOW = timedelta(minutes=60)
+MIN_LAYERING_EDGES = 3
+MIN_CYCLE_PRIOR_EDGES = 3
 PASS_THROUGH_MIN_RATIO = Decimal("0.80")
 PASS_THROUGH_MAX_RATIO = Decimal("1.05")
 CYCLE_MIN_RATIO = Decimal("0.80")
@@ -75,7 +81,7 @@ def _ordered_path(
                 if not CYCLE_MIN_RATIO <= ratio <= CYCLE_MAX_RATIO:
                     continue
             next_path = path + [row]
-            if row.receiver_account_id == target and len(next_path) >= 2:
+            if row.receiver_account_id == target and len(next_path) >= MIN_CYCLE_PRIOR_EDGES:
                 return next_path
             result = visit(row.receiver_account_id, next_path, seen | {row.transaction_id})
             if result:
@@ -113,10 +119,18 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
     sender, receiver, amount = tx.sender_account_id, tx.receiver_account_id, tx.amount
 
     recent = [row for row in prior if _utc(row.timestamp) >= event_time - FAN_WINDOW]
-    inbound = [row for row in recent if row.receiver_account_id == receiver]
+    inbound = [
+        row for row in recent
+        if row.receiver_account_id == receiver
+        and FAN_MIN_EDGE <= Decimal(row.amount) <= FAN_MAX_EDGE
+    ]
     inbound_senders = {row.sender_account_id for row in inbound} | {sender}
     inbound_total = sum((Decimal(row.amount) for row in inbound), amount)
-    if len(inbound_senders) >= MIN_COUNTERPARTIES and inbound_total >= FAN_MIN_AGGREGATE:
+    if (
+        FAN_MIN_EDGE <= amount <= FAN_MAX_EDGE
+        and len(inbound_senders) >= MIN_COUNTERPARTIES
+        and inbound_total >= FAN_MIN_AGGREGATE
+    ):
         base = _finding(
             "FAN_IN", receiver, inbound_senders - {receiver},
             {"window_minutes": 60, "distinct_senders": len(inbound_senders),
@@ -127,10 +141,18 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
         for member in inbound + [canonical]:
             findings.append({**base, "finding_id": str(uuid4()), "transaction_id": member.transaction_id})
 
-    outbound = [row for row in recent if row.sender_account_id == sender]
+    outbound = [
+        row for row in recent
+        if row.sender_account_id == sender
+        and FAN_MIN_EDGE <= Decimal(row.amount) <= FAN_MAX_EDGE
+    ]
     outbound_receivers = {row.receiver_account_id for row in outbound} | {receiver}
     outbound_total = sum((Decimal(row.amount) for row in outbound), amount)
-    if len(outbound_receivers) >= MIN_COUNTERPARTIES and outbound_total >= FAN_MIN_AGGREGATE:
+    if (
+        FAN_MIN_EDGE <= amount <= FAN_MAX_EDGE
+        and len(outbound_receivers) >= MIN_COUNTERPARTIES
+        and outbound_total >= FAN_MIN_AGGREGATE
+    ):
         base = _finding(
             "FAN_OUT", sender, outbound_receivers - {sender},
             {"window_minutes": 60, "distinct_receivers": len(outbound_receivers),
@@ -143,15 +165,17 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
 
     small_outgoing = [
         row for row in prior
-        if row.sender_account_id == sender and Decimal(row.amount) <= STRUCTURING_MAX_SINGLE
+        if row.sender_account_id == sender
+        and _utc(row.timestamp) >= event_time - STRUCTURING_WINDOW
+        and STRUCTURING_MIN_EDGE <= Decimal(row.amount) <= STRUCTURING_MAX_SINGLE
     ]
-    if amount <= STRUCTURING_MAX_SINGLE:
+    if STRUCTURING_MIN_EDGE <= amount <= STRUCTURING_MAX_SINGLE:
         rows = small_outgoing + [canonical]
         total = sum((Decimal(row.amount) for row in rows), Decimal("0"))
         recipients = {row.receiver_account_id for row in rows}
         if (
             len(rows) >= STRUCTURING_MIN_COUNT
-            and len(recipients) >= 3
+            and len(recipients) >= STRUCTURING_MIN_COUNT
             and total >= STRUCTURING_MIN_TOTAL
         ):
             base = _finding(
@@ -165,33 +189,54 @@ def evaluate_aml_event(session: Session, event: TransactionCreatedEvent) -> list
             for member in rows:
                 findings.append({**base, "finding_id": str(uuid4()), "transaction_id": member.transaction_id})
 
-    # Layering requires a near-value pass-through, not merely any incoming payment.
-    recent_incoming = [
-        row for row in prior
-        if row.receiver_account_id == sender
-        and _utc(row.timestamp) >= event_time - LAYERING_WINDOW
-    ]
-    pass_through = []
-    for row in recent_incoming:
-        incoming_amount = Decimal(row.amount)
-        if incoming_amount <= 0:
-            continue
-        ratio = amount / incoming_amount
-        if PASS_THROUGH_MIN_RATIO <= ratio <= PASS_THROUGH_MAX_RATIO:
-            pass_through.append((row, ratio))
-    if pass_through:
-        source_accounts = {row.sender_account_id for row, _ in pass_through}
+    # Layering requires a multi-hop, time-ordered pass-through chain.
+    # A single unrelated inbound/outbound pair is too weak to alert on.
+    def find_layering_chain(node: str, latest_time: datetime, latest_amount: Decimal,
+                            reverse_path: list[TransactionRow]) -> list[TransactionRow] | None:
+        if len(reverse_path) >= MIN_LAYERING_EDGES - 1:
+            return list(reversed(reverse_path))
+        used_ids = {item.transaction_id for item in reverse_path}
+        candidates = [
+            row for row in prior
+            if row.receiver_account_id == node
+            and event_time - LAYERING_WINDOW <= _utc(row.timestamp) < latest_time
+            and row.transaction_id not in used_ids
+        ]
+        candidates.sort(key=lambda row: (_utc(row.timestamp), row.transaction_id), reverse=True)
+        for row in candidates:
+            previous_amount = Decimal(row.amount)
+            if previous_amount <= 0:
+                continue
+            ratio = latest_amount / previous_amount
+            if not PASS_THROUGH_MIN_RATIO <= ratio <= PASS_THROUGH_MAX_RATIO:
+                continue
+            candidate_path = reverse_path + [row]
+            if len(candidate_path) >= MIN_LAYERING_EDGES - 1:
+                return list(reversed(candidate_path))
+            found = find_layering_chain(
+                row.sender_account_id, _utc(row.timestamp), previous_amount, candidate_path
+            )
+            if found:
+                return found
+        return None
+
+    layering_path = find_layering_chain(sender, event_time, amount, [])
+    if layering_path:
+        chain = layering_path + [canonical]
+        path_accounts = {chain[0].sender_account_id}
+        for row in chain:
+            path_accounts.add(row.receiver_account_id)
         base = _finding(
-            "LAYERING", sender, source_accounts | {receiver},
+            "LAYERING", sender, path_accounts,
             {"window_hours": 2,
-             "matched_incoming_transaction_ids": [row.transaction_id for row, _ in pass_through],
+             "minimum_chain_edges": MIN_LAYERING_EDGES,
+             "pattern_transaction_ids": [row.transaction_id for row in chain],
              "forwarding_transaction_id": tx.transaction_id,
              "amount_ratio_range": [str(PASS_THROUGH_MIN_RATIO), str(PASS_THROUGH_MAX_RATIO)]},
             severity="HIGH",
         )
-        for member, _ratio in pass_through:
+        for member in chain:
             findings.append({**base, "finding_id": str(uuid4()), "transaction_id": member.transaction_id})
-        findings.append({**base, "finding_id": str(uuid4()), "transaction_id": canonical.transaction_id})
 
     # Current edge closes a cycle only when the prior path is chronological
     # and amounts remain within a bounded transfer ratio.
