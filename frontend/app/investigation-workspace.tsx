@@ -83,11 +83,22 @@ export default function InvestigationWorkspace({ initialTransactionId }: { initi
 
   useEffect(() => {
     if (!initialTransactionId || loading) return;
-    const existing = items.find((item) => item.transaction_id === initialTransactionId);
-    if (existing) void selectCase(existing);
-    else if (flagged.some((item) => item.transaction_id === initialTransactionId)) setOpenTransaction(initialTransactionId);
+    let cancelled = false;
+    const resolveReviewedTransaction = async () => {
+      try {
+        const allCases = await requestJson<InvestigationPage>("/fraud/investigations?limit=100&offset=0");
+        if (cancelled) return;
+        const existing = allCases.items.find((item) => item.transaction_id === initialTransactionId);
+        if (existing) void selectCase(existing);
+        else if (flagged.some((item) => item.transaction_id === initialTransactionId)) setOpenTransaction(initialTransactionId);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+      }
+    };
+    void resolveReviewedTransaction();
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTransactionId, loading, items, flagged]);
+  }, [initialTransactionId, loading, flagged]);
 
   const openCase = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!openTransaction) return;
