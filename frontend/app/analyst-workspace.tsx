@@ -69,7 +69,6 @@ export default function AnalystWorkspace() {
       try { setOverview(await getJson<Overview>("/analyst/overview")); }
       catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     } else {
-      if (tab === "customers" && search) params.set("search", search);
       if (tab === "accounts") {
         if (search) params.set("search", search);
       }
@@ -139,7 +138,7 @@ export default function AnalystWorkspace() {
         <div className="analyst-simple-list">{Object.entries(overview.transaction_channel_counts).map(([name, count]) => <div key={name}><span>{name}</span><strong>{count.toLocaleString()}</strong></div>)}</div>
       </section>
       <section className="panel analyst-overview-panel">
-        <div className="panel-heading"><div><h2>Transaction amount by currency</h2><p>Amounts are kept separate; no currency conversion is applied</p></div></div>
+        <div className="panel-heading"><div><h2>Recorded transaction amount by currency</h2><p>Includes all ledger statuses; currencies are not converted or combined</p></div></div>
         <div className="table-wrap"><table><thead><tr><th>Currency</th><th>Total amount</th><th>Transactions</th></tr></thead><tbody>
           {overview.transaction_amount_by_currency.map((item) => <tr key={item.currency}><td>{item.currency}</td><td>{money(item.amount, item.currency)}</td><td>{item.transaction_count.toLocaleString()}</td></tr>)}
           {!overview.transaction_amount_by_currency.length && <tr><td colSpan={3} className="empty">No transaction amounts available</td></tr>}
@@ -181,7 +180,7 @@ export default function AnalystWorkspace() {
     </section>}
     {selectedAccount && <section className="panel analyst-detail-panel"><div className="panel-heading"><div><h2>Account details</h2><p>{selectedAccount.account_number}</p></div><button className="refresh-button" onClick={() => setSelectedAccount(null)}>Close</button></div>
       <div className="detail-summary"><div><span>Customer</span><strong>{selectedAccount.customer?.full_name || selectedAccount.customer_id}</strong></div><div><span>Account type</span><strong>{selectedAccount.account_type}</strong></div><div><span>Balance</span><strong>{money(selectedAccount.balance, selectedAccount.currency)}</strong></div><div><span>Status</span><strong>{selectedAccount.status}</strong></div></div>
-      <h3 className="analyst-subheading">Recent transactions ({selectedAccount.transaction_count})</h3>
+      <h3 className="analyst-subheading">Recent transactions — showing {selectedAccount.transactions.length} of {selectedAccount.transaction_count}</h3>
       <div className="table-wrap"><table><thead><tr><th>Transaction</th><th>Amount</th><th>Direction</th><th>Status</th><th>Time</th></tr></thead><tbody>{selectedAccount.transactions.map((item) => <tr key={item.transaction_id}><td>{item.transaction_id}</td><td>{money(item.amount, item.currency)}</td><td>{item.sender_account_id === selectedAccount.account_id ? "Outgoing" : "Incoming"}</td><td>{item.status}</td><td>{dateLabel(item.timestamp_utc)}</td></tr>)}{!selectedAccount.transactions.length && <tr><td colSpan={5} className="empty">No transactions for this account</td></tr>}</tbody></table></div>
     </section>}
     {selectedTransaction && <section className="panel analyst-detail-panel"><div className="panel-heading"><div><h2>Transaction details</h2><p>{selectedTransaction.transaction_id}</p></div><button className="refresh-button" onClick={() => setSelectedTransaction(null)}>Close</button></div>
