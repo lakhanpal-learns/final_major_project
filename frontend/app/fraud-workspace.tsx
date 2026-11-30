@@ -61,7 +61,7 @@ function dateLabel(value: string | null) {
 
 export type FraudPage = "overview" | "monitoring" | "investigations";
 
-export default function FraudWorkspace({ activePage, onReviewTransaction }: { activePage: FraudPage; onReviewTransaction: (transactionId: string) => void; reviewTransactionId?: string | null }) {
+export default function FraudWorkspace({ activePage, onReviewTransaction, reviewTransactionId }: { activePage: FraudPage; onReviewTransaction: (transactionId: string) => void; reviewTransactionId?: string | null }) {
   const [summary, setSummary] = useState<FraudSummary | null>(null);
   const [result, setResult] = useState<PredictionPage | null>(null);
   const [selected, setSelected] = useState<Prediction | null>(null);
