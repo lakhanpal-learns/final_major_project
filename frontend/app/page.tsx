@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import FraudWorkspace from "./fraud-workspace";
 import InvestigationWorkspace from "./investigation-workspace";
 import AMLWorkspace from "./aml-workspace";
-import AnalystWorkspace from "./analyst-workspace";
+import AnalystWorkspace, { type AnalystPage } from "./analyst-workspace";
 
 type Layer = {
   exists?: boolean;
@@ -84,6 +84,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
   const [workspace, setWorkspace] = useState<"data-lake" | "fraud" | "investigations" | "aml" | "analyst">("data-lake");
+  const [analystPage, setAnalystPage] = useState<AnalystPage>("overview");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -124,6 +125,9 @@ export default function DashboardPage() {
         <div className="brand"><span className="brand-mark">S</span><span>sentinel<span className="brand-dot">.</span></span></div>
         <div className="side-label">WORKSPACES</div>
         <button className={"nav-item nav-button " + (workspace === "analyst" ? "active" : "muted")} onClick={() => setWorkspace("analyst")}><span className="nav-icon">⌕</span> Analyst workspace</button>
+        {workspace === "analyst" && <div className="nav-children" aria-label="Analyst workspace pages">
+          {([{id:"overview",label:"Overview",icon:"▦"},{id:"customers",label:"Customers",icon:"♙"},{id:"accounts",label:"Accounts",icon:"▤"},{id:"transactions",label:"Transactions",icon:"⇄"}] as {id:AnalystPage;label:string;icon:string}[]).map((item) => <button key={item.id} className={"nav-child " + (analystPage === item.id ? "active" : "")} onClick={() => { setWorkspace("analyst"); setAnalystPage(item.id); }}><span>{item.icon}</span>{item.label}</button>)}
+        </div>}
         <div className="side-label">MONITORING</div>
         <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
         <button className={"nav-item nav-button " + (workspace === "fraud" ? "active" : "muted")} onClick={() => setWorkspace("fraud")}><span className="nav-icon">⌁</span> Fraud monitoring</button>
@@ -137,12 +141,12 @@ export default function DashboardPage() {
 
       <section className="main-area">
         <header className="topbar">
-          <div className="breadcrumb">Sentinel <span>/</span> {workspace === "analyst" ? "Workspaces" : "Monitoring"} <span>/</span> <strong>{workspace === "analyst" ? "Analyst workspace" : workspace === "data-lake" ? "Data lake" : workspace === "fraud" ? "Fraud monitoring" : workspace === "investigations" ? "Investigations" : "AML monitoring"}</strong></div>
+          <div className="breadcrumb">Sentinel <span>/</span> {workspace === "analyst" ? "Workspaces" : "Monitoring"} <span>/</span> <strong>{workspace === "analyst" ? "Analyst / " + analystPage[0].toUpperCase() + analystPage.slice(1) : workspace === "data-lake" ? "Data lake" : workspace === "fraud" ? "Fraud monitoring" : workspace === "investigations" ? "Investigations" : "AML monitoring"}</strong></div>
           <div className="top-actions"><span className="environment">LOCAL · SYNTHETIC DATA</span>{workspace === "data-lake" && <button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button>}</div>
         </header>
 
         <div className="content">
-          {workspace === "analyst" ? <AnalystWorkspace /> : workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
+          {workspace === "analyst" ? <AnalystWorkspace activePage={analystPage} onPageChange={setAnalystPage} /> : workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
