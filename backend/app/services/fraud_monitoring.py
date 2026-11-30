@@ -9,7 +9,9 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.db.tables import AccountRow, CustomerRow, FraudPredictionRow, TransactionRow
+from app.db.tables import (
+    AccountRow, CustomerRow, FraudInvestigationRow, FraudPredictionRow, TransactionRow,
+)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -166,6 +168,17 @@ def list_fraud_predictions(
     until: datetime | None = None,
 ) -> dict[str, Any]:
     statement, sender, sender_customer, receiver, receiver_customer = _prediction_query()
+    # Active investigations own the review workflow; keep their transactions out
+    # of the monitoring queue until the case is closed.
+    active_investigation = (
+        select(FraudInvestigationRow.investigation_id)
+        .where(
+            FraudInvestigationRow.transaction_id == FraudPredictionRow.transaction_id,
+            FraudInvestigationRow.status.in_(("OPEN", "UNDER_REVIEW")),
+        )
+        .exists()
+    )
+    statement = statement.where(~active_investigation)
     statement = _apply_filters(
         statement,
         sender,
