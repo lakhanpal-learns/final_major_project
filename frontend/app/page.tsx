@@ -85,9 +85,7 @@ export default function DashboardPage() {
   const [workspace, setWorkspace] = useState<"data-lake" | "fraud" | "aml" | "analyst">("data-lake");
   const [analystPage, setAnalystPage] = useState<AnalystPage>("overview");
   const [fraudPage, setFraudPage] = useState<FraudPage>("overview");
-  const [fraudCaseId, setFraudCaseId] = useState<string | null>(null);
   const [amlPage, setAmlPage] = useState<AMLPage>("overview");
-  const [amlCaseId, setAmlCaseId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -154,7 +152,7 @@ export default function DashboardPage() {
         </header>
 
         <div className="content">
-          {workspace === "analyst" ? <AnalystWorkspace key={analystPage} activePage={analystPage} /> : workspace === "fraud" ? <FraudWorkspace key={fraudPage} activePage={fraudPage} onCaseOpened={(id) => { setFraudCaseId(id); setFraudPage("investigations"); }} initialCaseId={fraudPage === "investigations" ? fraudCaseId : null} /> : workspace === "aml" ? <AMLWorkspace key={amlPage} activePage={amlPage} onCaseOpened={(id) => { setAmlCaseId(id); setAmlPage("investigations"); }} initialCaseId={amlPage === "investigations" ? amlCaseId : null} /> : <>
+          {workspace === "analyst" ? <AnalystWorkspace key={analystPage} activePage={analystPage} /> : workspace === "fraud" ? <FraudWorkspace key={fraudPage} activePage={fraudPage} /> : workspace === "aml" ? <AMLWorkspace key={amlPage} activePage={amlPage} /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
