@@ -23,7 +23,7 @@ type Transaction = {
 type Page<T> = { total: number; limit: number; offset: number; items: T[] };
 type CustomerDetail = Customer & { accounts: Account[]; account_count: number; transaction_count: number };
 type AccountDetail = Account & { transaction_count: number; transactions: Transaction[] };
-type Tab = "overview" | "customers" | "accounts" | "transactions";
+export type AnalystPage = "overview" | "customers" | "accounts" | "transactions";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 const PAGE_SIZE = 20;
@@ -45,8 +45,7 @@ function money(value: string, currency: string) {
   return currency + " " + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export default function AnalystWorkspace() {
-  const [tab, setTab] = useState<Tab>("overview");
+export default function AnalystWorkspace({ activePage, onPageChange }: { activePage: AnalystPage; onPageChange: (page: AnalystPage) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [customers, setCustomers] = useState<Page<Customer> | null>(null);
   const [accounts, setAccounts] = useState<Page<Account> | null>(null);
@@ -65,29 +64,29 @@ export default function AnalystWorkspace() {
     setError("");
     const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
     if (search) params.set("search", search);
-    if (tab === "overview") {
+    if (activePage === "overview") {
       try { setOverview(await getJson<Overview>("/analyst/overview")); }
       catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     } else {
-      if (tab === "accounts") {
+      if (activePage === "accounts") {
         if (search) params.set("search", search);
       }
-      if (tab === "transactions") {
+      if (activePage === "transactions") {
         if (search) params.set("search", search);
       }
       try {
-        if (tab === "customers") setCustomers(await getJson<Page<Customer>>("/analyst/customers?" + params));
-        if (tab === "accounts") setAccounts(await getJson<Page<Account>>("/analyst/accounts?" + params));
-        if (tab === "transactions") setTransactions(await getJson<Page<Transaction>>("/analyst/transactions?" + params));
+        if (activePage === "customers") setCustomers(await getJson<Page<Customer>>("/analyst/customers?" + params));
+        if (activePage === "accounts") setAccounts(await getJson<Page<Account>>("/analyst/accounts?" + params));
+        if (activePage === "transactions") setTransactions(await getJson<Page<Transaction>>("/analyst/transactions?" + params));
       } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     }
     setLoading(false);
-  }, [tab, page, search]);
+  }, [activePage, page, search]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const changeTab = (next: Tab) => {
-    setTab(next); setPage(0); setSearch(""); setSearchInput("");
+  const changeTab = (next: AnalystPage) => {
+    onPageChange(next); setPage(0); setSearch(""); setSearchInput("");
     setSelectedCustomer(null); setSelectedAccount(null); setSelectedTransaction(null); setError("");
   };
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -108,22 +107,17 @@ export default function AnalystWorkspace() {
     try { setSelectedTransaction(await getJson<Transaction>("/analyst/transactions/" + encodeURIComponent(id))); }
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
-  const currentTotal = tab === "customers" ? customers?.total || 0 : tab === "accounts" ? accounts?.total || 0 : transactions?.total || 0;
+  const currentTotal = activePage === "customers" ? customers?.total || 0 : activePage === "accounts" ? accounts?.total || 0 : transactions?.total || 0;
   const pageCount = Math.max(1, Math.ceil(currentTotal / PAGE_SIZE));
 
   return <>
     <div className="page-heading">
-      <div><div className="eyebrow">BANKING DATA EXPLORATION</div><h1>Analyst workspace</h1><p>Explore canonical customers, accounts and ledger transactions.</p></div>
+      <div><div className="eyebrow">BANKING DATA EXPLORATION</div><h1>{activePage === "overview" ? "Banking overview" : activePage === "customers" ? "Customer directory" : activePage === "accounts" ? "Account portfolio" : "Transaction explorer"}</h1><p>{activePage === "overview" ? "A consolidated view of recorded banking activity." : activePage === "customers" ? "Search customer records and inspect their linked accounts." : activePage === "accounts" ? "Explore account ownership, recorded balances and ledger activity." : "Search and inspect canonical ledger transactions."}</p></div>
       <div className="fraud-heading-actions"><span className="environment">READ ONLY · LEDGER DATA</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Loading…" : "↻ Refresh"}</button></div>
     </div>
-    <nav className="analyst-tabs" aria-label="Analyst pages">
-      {(["overview", "customers", "accounts", "transactions"] as Tab[]).map((item) =>
-        <button key={item} className={tab === item ? "active" : ""} onClick={() => changeTab(item)}>{item[0].toUpperCase() + item.slice(1)}</button>
-      )}
-    </nav>
     {error && <div className="error-banner"><strong>Analyst API request failed.</strong> {error}</div>}
 
-    {tab === "overview" && <>{overview ? <>
+    {activePage === "overview" && <>{overview ? <>
       <div className="fraud-stat-grid analyst-stat-grid">
         <article className="fraud-stat-card"><span>Total customers</span><strong>{overview.customer_count.toLocaleString()}</strong><small>Canonical customer records</small></article>
         <article className="fraud-stat-card"><span>Total accounts</span><strong>{overview.account_count.toLocaleString()}</strong><small>Canonical bank accounts</small></article>
@@ -147,25 +141,25 @@ export default function AnalystWorkspace() {
       <p className="notice">{overview.interpretation}</p>
     </> : <div className="panel empty">{loading ? "Loading overview…" : "No overview data available."}</div>}</>}
 
-    {tab !== "overview" && <>
+    {activePage !== "overview" && <>
       <section className="panel analyst-list-panel">
-        <div className="panel-heading"><div><h2>{tab[0].toUpperCase() + tab.slice(1)}</h2><p>{currentTotal.toLocaleString()} matching records</p></div></div>
+        <div className="panel-heading"><div><h2>{activePage[0].toUpperCase() + activePage.slice(1)}</h2><p>{currentTotal.toLocaleString()} matching records</p></div></div>
         <div className="fraud-toolbar">
           <form className="fraud-search" onSubmit={submitSearch}>
-            <input aria-label={"Search " + tab} value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={tab === "customers" ? "Search customer ID, name or city" : tab === "accounts" ? "Search account or customer" : "Search transaction or account"} />
+            <input aria-label={"Search " + activePage} value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={activePage === "customers" ? "Search customer ID, name or city" : activePage === "accounts" ? "Search account or customer" : "Search transaction or account"} />
             <button type="submit" className="refresh-button">Search</button>
           </form>
         </div>
         <div className="table-wrap">
-          {tab === "customers" && <table className="analyst-table"><thead><tr><th>Customer ID</th><th>Name</th><th>Type</th><th>City</th><th>Created</th></tr></thead><tbody>
+          {activePage === "customers" && <table className="analyst-table"><thead><tr><th>Customer ID</th><th>Name</th><th>Type</th><th>City</th><th>Created</th></tr></thead><tbody>
             {(customers?.items || []).map((item) => <tr key={item.customer_id}><td><button className="transaction-link" onClick={() => void openCustomer(item.customer_id)}>{item.customer_id}</button></td><td>{item.full_name}</td><td>{item.customer_type}</td><td>{item.city}</td><td>{dateLabel(item.created_at_utc)}</td></tr>)}
             {!customers?.items.length && <tr><td colSpan={5} className="empty">{loading ? "Loading customers…" : "No customers found"}</td></tr>}
           </tbody></table>}
-          {tab === "accounts" && <table className="analyst-table"><thead><tr><th>Account</th><th>Customer</th><th>Type</th><th>Balance</th><th>Status</th></tr></thead><tbody>
+          {activePage === "accounts" && <table className="analyst-table"><thead><tr><th>Account</th><th>Customer</th><th>Type</th><th>Balance</th><th>Status</th></tr></thead><tbody>
             {(accounts?.items || []).map((item) => <tr key={item.account_id}><td><button className="transaction-link" onClick={() => void openAccount(item.account_id)}>{item.account_number}</button><small>{item.account_id}</small></td><td>{item.customer?.full_name || item.customer_id}<small>{item.customer_id}</small></td><td>{item.account_type}</td><td>{money(item.balance, item.currency)}</td><td>{item.status}</td></tr>)}
             {!accounts?.items.length && <tr><td colSpan={5} className="empty">{loading ? "Loading accounts…" : "No accounts found"}</td></tr>}
           </tbody></table>}
-          {tab === "transactions" && <table className="analyst-table"><thead><tr><th>Transaction</th><th>Amount</th><th>Sender → Receiver</th><th>Type / Channel</th><th>Status</th><th>Time</th></tr></thead><tbody>
+          {activePage === "transactions" && <table className="analyst-table"><thead><tr><th>Transaction</th><th>Amount</th><th>Sender → Receiver</th><th>Type / Channel</th><th>Status</th><th>Time</th></tr></thead><tbody>
             {(transactions?.items || []).map((item) => <tr key={item.transaction_id}><td><button className="transaction-link" onClick={() => void openTransaction(item.transaction_id)}>{item.transaction_id}</button></td><td>{money(item.amount, item.currency)}</td><td>{item.sender_account_number}<small>to {item.receiver_account_number}</small></td><td>{item.transaction_type}<small>{item.channel}</small></td><td>{item.status}</td><td>{dateLabel(item.timestamp_utc)}</td></tr>)}
             {!transactions?.items.length && <tr><td colSpan={6} className="empty">{loading ? "Loading transactions…" : "No transactions found"}</td></tr>}
           </tbody></table>}
