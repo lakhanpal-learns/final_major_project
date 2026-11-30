@@ -215,3 +215,22 @@ footer{display:flex;justify-content:space-between;color:#9aa3b1;font-size:10px;p
 .analyst-detail-panel{padding-bottom:18px}
 .analyst-subheading{font:700 12px Manrope,sans-serif;margin:16px 0 10px}
 @media(max-width:700px){.analyst-tabs{overflow-x:auto}.analyst-tabs button{white-space:nowrap}.analyst-simple-list{grid-template-columns:1fr}.analyst-stat-grid{grid-template-columns:1fr}}
+
+
+/* Analyst workspace — child navigation and page dashboards */
+.nav-children{display:flex;flex-direction:column;gap:3px;margin:0 0 14px 16px;padding:5px 0 5px 12px;border-left:1px solid #34415a}
+.nav-child{height:35px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#8f9bb0;text-align:left;font-size:11px;cursor:pointer}
+.nav-child>span{width:15px;text-align:center;font-size:13px;color:#7f8eaa}
+.nav-child:hover{background:#202d45;color:#e6ebf5}
+.nav-child.active{background:#263451;color:#fff;font-weight:600}
+.analyst-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.analyst-overview-panel{box-shadow:0 5px 18px #17203308}
+.analyst-overview-panel .panel-heading{margin-bottom:15px}
+.analyst-simple-list{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.analyst-simple-list>div{min-height:58px;background:linear-gradient(135deg,#fafbff,#f4f6fb)}
+.analyst-list-panel{overflow:hidden}
+.analyst-list-panel>.panel-heading{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.analyst-list-panel .fraud-toolbar{padding:15px 0}
+.analyst-detail-panel{border-color:#dfe5f0;box-shadow:0 7px 22px #1720330a}
+@media(max-width:900px){.sidebar{width:205px}.topbar{padding:0 20px}.content{padding:26px 20px}}
+@media(max-width:700px){.shell{display:block}.sidebar{width:100%;padding:15px;min-height:auto}.brand{padding:0 8px 18px}.side-bottom{display:none}.nav-children{margin-bottom:8px}.analyst-stat-grid{grid-template-columns:1fr}.content{padding:22px 14px}.topbar{padding:0 14px}}
