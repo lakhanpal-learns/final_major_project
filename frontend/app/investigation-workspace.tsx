@@ -71,14 +71,6 @@ export default function InvestigationWorkspace({ initialTransactionId }: { initi
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  useEffect(() => {
-    if (!initialTransactionId || loading) return;
-    const existing = items.find((item) => item.transaction_id === initialTransactionId);
-    if (existing) void selectCase(existing);
-    else if (flagged.some((item) => item.transaction_id === initialTransactionId)) setOpenTransaction(initialTransactionId);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTransactionId, loading, items, flagged]);
-
   const selectCase = async (item: Investigation) => {
     setSelected(item); setAssignee(item.assigned_to || ""); setNote(""); setPredictionDetail(null); setError("");
     try {
@@ -88,6 +80,14 @@ export default function InvestigationWorkspace({ initialTransactionId }: { initi
       setPredictionDetail(prediction);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
+
+  useEffect(() => {
+    if (!initialTransactionId || loading) return;
+    const existing = items.find((item) => item.transaction_id === initialTransactionId);
+    if (existing) void selectCase(existing);
+    else if (flagged.some((item) => item.transaction_id === initialTransactionId)) setOpenTransaction(initialTransactionId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTransactionId, loading, items, flagged]);
 
   const openCase = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!openTransaction) return;
