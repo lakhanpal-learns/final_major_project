@@ -8,7 +8,9 @@ from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.db.database import Base
-from app.db.tables import AccountRow, CustomerRow, FraudPredictionRow, TransactionRow
+from app.db.tables import (
+    AccountRow, CustomerRow, FraudInvestigationRow, FraudPredictionRow, TransactionRow,
+)
 
 
 def _seeded_client(monkeypatch):
@@ -79,3 +81,41 @@ def test_fraud_prediction_filters_reject_invalid_ranges():
     client = TestClient(main.app)
     assert client.get("/fraud/predictions?min_probability=0.9&max_probability=0.2").status_code == 422
     assert client.get("/fraud/predictions?since=2026-11-30T00:00:00Z&until=2026-11-29T00:00:00Z").status_code == 422
+
+
+def test_fraud_monitoring_hides_transactions_with_active_investigations(monkeypatch):
+    client, engine = _seeded_client(monkeypatch)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    try:
+        with factory() as session:
+            case = FraudInvestigationRow(
+                investigation_id="CASE1",
+                transaction_id="TX1",
+                status="OPEN",
+                assigned_to=None,
+                created_at=datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc),
+                updated_at=datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc),
+                closed_at=None,
+            )
+            session.add(case)
+            session.commit()
+
+        # OPEN and UNDER_REVIEW cases are excluded from the monitoring queue.
+        assert client.get("/fraud/predictions").json()["total"] == 0
+        with factory() as session:
+            case = session.get(FraudInvestigationRow, "CASE1")
+            case.status = "UNDER_REVIEW"
+            session.commit()
+        assert client.get("/fraud/predictions").json()["total"] == 0
+
+        # A closed case no longer suppresses the original prediction.
+        with factory() as session:
+            case = session.get(FraudInvestigationRow, "CASE1")
+            case.status = "CLOSED"
+            session.commit()
+        response = client.get("/fraud/predictions")
+        assert response.status_code == 200
+        assert response.json()["total"] == 1
+        assert response.json()["items"][0]["transaction_id"] == "TX1"
+    finally:
+        engine.dispose()
