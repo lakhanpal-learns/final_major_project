@@ -75,7 +75,6 @@ export default function AnalystWorkspace() {
       }
       if (tab === "transactions") {
         if (search) params.set("search", search);
-        if (status) params.set("status", status);
       }
       try {
         if (tab === "customers") setCustomers(await getJson<Page<Customer>>("/analyst/customers?" + params));
