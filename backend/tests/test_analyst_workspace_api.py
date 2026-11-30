@@ -4,16 +4,16 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.db.database import Base
 from app.db.tables import AccountRow, CustomerRow, TransactionRow
 
 
-def _client(monkeypatch):
+def _client(monkeypatch, tmp_path):
+    # File-backed SQLite survives the API route disposing its engine per request.
     engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool,
+        f"sqlite:///{(tmp_path / 'analyst_workspace.db').as_posix()}"
     )
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -45,8 +45,8 @@ def _client(monkeypatch):
     return TestClient(main.app), engine
 
 
-def test_analyst_overview_reports_only_canonical_ledger_counts(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_analyst_overview_reports_only_canonical_ledger_counts(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         response = client.get("/analyst/overview")
         assert response.status_code == 200
@@ -63,8 +63,8 @@ def test_analyst_overview_reports_only_canonical_ledger_counts(monkeypatch):
         engine.dispose()
 
 
-def test_customer_search_and_detail_include_accounts_but_not_detection_labels(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_customer_search_and_detail_include_accounts_but_not_detection_labels(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         listing = client.get("/analyst/customers?search=Asha").json()
         assert listing["total"] == 1
@@ -79,8 +79,8 @@ def test_customer_search_and_detail_include_accounts_but_not_detection_labels(mo
         engine.dispose()
 
 
-def test_account_list_and_detail_show_balance_and_related_transactions(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_account_list_and_detail_show_balance_and_related_transactions(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         listing = client.get("/analyst/accounts?status=ACTIVE").json()
         assert listing["total"] == 2
@@ -92,8 +92,8 @@ def test_account_list_and_detail_show_balance_and_related_transactions(monkeypat
         engine.dispose()
 
 
-def test_transaction_filters_and_detail_exclude_synthetic_detection_metadata(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_transaction_filters_and_detail_exclude_synthetic_detection_metadata(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         listing = client.get("/analyst/transactions?channel=UPI&status=COMPLETED").json()
         assert listing["total"] == 1
@@ -108,8 +108,8 @@ def test_transaction_filters_and_detail_exclude_synthetic_detection_metadata(mon
         engine.dispose()
 
 
-def test_analyst_detail_routes_return_404_for_unknown_records(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_analyst_detail_routes_return_404_for_unknown_records(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         assert client.get("/analyst/customers/UNKNOWN").status_code == 404
         assert client.get("/analyst/accounts/UNKNOWN").status_code == 404
