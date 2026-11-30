@@ -218,6 +218,6 @@ export default function AMLWorkspace() {
     </section>
 
     <p className="fraud-disclaimer">Important: these are synthetic, rule-based investigation leads. They are not confirmed money laundering, verified suspicious activity reports, or proof of criminal conduct. Inbox-to-ledger coverage measures event representation only; it is not detection recall or model accuracy.</p>
-    <footer>Sentinel · AML Monitoring <span>Read-only API · {API_BASE}</span></footer>
+    <footer>Sentinel · AML Monitoring <span>Monitoring + case workflow · {API_BASE}</span></footer>
   </>;
 }
