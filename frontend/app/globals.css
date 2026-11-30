@@ -251,3 +251,43 @@ footer{display:flex;justify-content:space-between;color:#9aa3b1;font-size:10px;p
 .aml-overview-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:1100px){.aml-overview-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.aml-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Consolidated Monitoring Workspace */
+.monitor-heading-actions{display:flex;align-items:center;gap:16px}
+.monitor-heading-actions .updated{white-space:nowrap}
+.monitor-status-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:17px 19px;margin-bottom:22px}
+.monitor-status-strip>div{min-width:0}
+.monitor-status-strip strong{display:block;font:700 12px Manrope,sans-serif;color:#344158}
+.monitor-status-strip small{display:block;margin:4px 0 0 17px;color:#8993a4;font-size:10px}
+.monitor-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.monitor-metric{min-width:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 16px;box-shadow:0 3px 12px #17203304}
+.monitor-metric>span,.monitor-metric small{display:block;color:var(--muted);font-size:10px}
+.monitor-metric>strong{display:block;margin:8px 0 5px;font:800 19px Manrope,sans-serif;letter-spacing:-.4px;color:#344158;overflow-wrap:anywhere}
+.monitor-metric>strong.metric-good{color:#16845f}.monitor-metric>strong.metric-warn{color:#a87821}.monitor-metric>strong.metric-bad{color:#c64e58}
+.monitor-metric small{line-height:1.45}
+.monitor-panel{margin:0 0 17px}
+.monitor-list{display:flex;flex-direction:column}
+.monitor-list>div{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding:12px 0;border-bottom:1px solid #f0f2f6}
+.monitor-list>div:last-child{border-bottom:0}
+.monitor-list strong{min-width:170px;font:600 11px Manrope,sans-serif;color:#3c4960}
+.monitor-list span{max-width:70%;font-size:10px;line-height:1.55;color:#7d899c}
+.monitor-unavailable{font:500 9px 'DM Mono',monospace;color:#9a6b25;background:#fff7e8;padding:4px 6px;border-radius:4px}
+.pipeline-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.pipeline-grid>div{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:15px;border:1px solid #edf0f5;border-radius:9px;background:#fafbfc}
+.pipeline-step{font:500 9px 'DM Mono',monospace;color:#7184c8}
+.pipeline-grid strong{font:700 12px Manrope,sans-serif;color:#35425a}
+.pipeline-grid b{font:500 9px 'DM Mono',monospace;color:#65728a}
+.pipeline-grid small{font-size:9px;line-height:1.5;color:#8a95a7}
+.monitor-quality-summary{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;padding:12px;background:#f7f8fb;border-radius:8px}
+.monitor-quality-summary strong{font:800 21px Manrope,sans-serif;color:#344158}
+.monitor-quality-summary span{font-size:10px;color:#8490a3}
+.model-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.model-stat-grid .monitor-metric{padding:11px}
+.model-stat-grid .monitor-metric>strong{font-size:16px}
+.typology-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.typology-grid>div{padding:11px;background:#f7f8fb;border:1px solid #edf0f5;border-radius:8px}
+.typology-grid span{display:block;font-size:9px;color:#7d899c}
+.typology-grid strong{display:block;margin-top:6px;font:700 15px Manrope,sans-serif;color:#3b4960}
+@media(max-width:1100px){.monitor-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.typology-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.monitor-heading-actions{width:100%;justify-content:space-between;gap:8px}.monitor-heading-actions .updated{font-size:9px}.monitor-status-strip{grid-template-columns:1fr}.monitor-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.monitor-metric{padding:12px}.monitor-metric>strong{font-size:16px}.pipeline-grid{grid-template-columns:1fr}.monitor-list>div{flex-direction:column;gap:5px}.monitor-list strong{min-width:0}.monitor-list span{max-width:100%}.typology-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.model-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
