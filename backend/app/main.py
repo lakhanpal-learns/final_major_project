@@ -21,6 +21,11 @@ from app.services.fraud_monitoring import (
     get_fraud_summary,
     list_fraud_predictions,
 )
+from app.services.aml_monitoring import (
+    get_aml_finding,
+    get_aml_summary,
+    list_aml_findings,
+)
 from app.services.live_banking_engine import LiveBankingEngine
 from app.services.data_lake_operations import inspect_data_lake
 from app.services.data_lake_reconciliation import run_data_lake_reconciliation
@@ -211,6 +216,68 @@ def update_fraud_investigation(
             if result is None:
                 raise HTTPException(status_code=404, detail="Investigation not found")
             return result
+    finally:
+        engine.dispose()
+
+
+@app.get("/aml/summary", tags=["AML Monitoring"])
+def aml_monitoring_summary(
+    rule_version: str = Query(default="aml_rules_v3", min_length=1, max_length=40),
+) -> dict[str, object]:
+    """Return persisted AML finding counts for the selected rule version."""
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return get_aml_summary(session, rule_version=rule_version)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read AML monitoring summary: {exc}"
+        ) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/aml/findings", tags=["AML Monitoring"])
+def aml_finding_list(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    typology: str | None = Query(default=None, pattern="^(FAN_IN|FAN_OUT|STRUCTURING|LAYERING|CIRCULAR_TRANSFER)$"),
+    severity: str | None = Query(default=None, pattern="^(LOW|MEDIUM|HIGH|CRITICAL)$"),
+    rule_version: str = Query(default="aml_rules_v3", min_length=1, max_length=40),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
+) -> dict[str, object]:
+    """Return paginated persisted AML findings joined to canonical account context."""
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return list_aml_findings(
+                session, limit=limit, offset=offset, typology=typology,
+                severity=severity, rule_version=rule_version, search=search,
+            )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read AML findings: {exc}"
+        ) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/aml/findings/{finding_id}", tags=["AML Monitoring"])
+def aml_finding_detail(finding_id: str) -> dict[str, object]:
+    """Return one persisted AML finding and its structured evidence."""
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            result = get_aml_finding(session, finding_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="AML finding not found")
+            return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Unable to read AML finding: {exc}"
+        ) from exc
     finally:
         engine.dispose()
 
