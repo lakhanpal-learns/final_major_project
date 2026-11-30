@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import InvestigationWorkspace from "./investigation-workspace";
 
 type FraudSummary = {
   prediction_count: number;
@@ -58,7 +59,9 @@ function dateLabel(value: string | null) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export default function FraudWorkspace() {
+export type FraudPage = "overview" | "monitoring" | "investigations";
+
+export default function FraudWorkspace({ activePage }: { activePage: FraudPage }) {
   const [summary, setSummary] = useState<FraudSummary | null>(null);
   const [result, setResult] = useState<PredictionPage | null>(null);
   const [selected, setSelected] = useState<Prediction | null>(null);
@@ -125,12 +128,13 @@ export default function FraudWorkspace() {
   return (
     <>
       <div className="page-heading">
-        <div><div className="eyebrow">FRAUD INTELLIGENCE</div><h1>Fraud monitoring</h1><p>Review model predictions and inspect the canonical transaction context.</p></div>
-        <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
+        <div><div className="eyebrow">FRAUD WORKSPACE</div><h1>{activePage === "overview" ? "Fraud overview" : "Fraud monitoring"}</h1><p>{activePage === "overview" ? "A consolidated view of persisted fraud-model decisions." : "Review individual model predictions and inspect canonical transaction context."}</p></div>
+        {activePage !== "investigations" && <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>}
       </div>
 
       {error && <div className="error-banner"><strong>Fraud API request failed.</strong> {error}</div>}
 
+      {activePage === "overview" && <>
       <div className="fraud-stat-grid">
         <article className="fraud-stat-card"><span>Total predictions</span><strong>{summary?.prediction_count.toLocaleString() ?? "—"}</strong><small>Persisted model outputs</small></article>
         <article className="fraud-stat-card"><span>Predicted fraud</span><strong className="fraud-number">{summary?.predicted_fraud_count.toLocaleString() ?? "—"}</strong><small>Above the model decision threshold</small></article>
@@ -147,7 +151,9 @@ export default function FraudWorkspace() {
         <div className="distribution-legend"><span><i className="legend-fraud" /> Predicted fraud <strong>{percent(fraudRate)}</strong></span><span><i className="legend-clear" /> Predicted not fraud <strong>{percent(summary && summary.prediction_count ? 1 - fraudRate : null)}</strong></span><span>Decision threshold <strong>{percent(summary?.latest_decision_threshold)}</strong></span></div>
         <div className="fraud-meta-row"><span>Last prediction <strong>{dateLabel(summary?.last_prediction_at_utc || null)}</strong></span><span>Latest model <strong>{summary?.latest_model_version || "—"}</strong></span></div>
       </section>
+      </>}
 
+      {activePage === "monitoring" && <>
       <section className="panel fraud-list-panel">
         <div className="panel-heading"><div><h2>Fraud predictions</h2><p>{result ? result.total.toLocaleString() + " matching records" : "Loading prediction records"}</p></div><span className="panel-count">Newest first</span></div>
         <div className="fraud-toolbar">
@@ -188,8 +194,10 @@ export default function FraudWorkspace() {
         </>}
       </section>}
 
-      <p className="fraud-disclaimer">Important: these are model predictions on synthetic banking data, not confirmed fraud cases or investigator decisions. Probability is a model score, not a calibrated real-world likelihood.</p>
-      <footer>Sentinel · Fraud Monitoring <span>Read-only API · {API_BASE}</span></footer>
+      </>}
+      {activePage === "investigations" && <InvestigationWorkspace />}
+      {activePage !== "investigations" && <p className="fraud-disclaimer">Important: these are model predictions on synthetic banking data, not confirmed fraud cases or investigator decisions. Probability is a model score, not a calibrated real-world likelihood.</p>}
+      {activePage !== "investigations" && <footer>Sentinel · Fraud {activePage === "overview" ? "Overview" : "Monitoring"} <span>Local API · {API_BASE}</span></footer>}
     </>
   );
 }
