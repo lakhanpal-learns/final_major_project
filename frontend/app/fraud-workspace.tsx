@@ -61,7 +61,7 @@ function dateLabel(value: string | null) {
 
 export type FraudPage = "overview" | "monitoring" | "investigations";
 
-export default function FraudWorkspace({ activePage, onReviewTransaction }: { activePage: FraudPage; onReviewTransaction: (transactionId: string) => void }) {
+export default function FraudWorkspace({ activePage, onReviewTransaction }: { activePage: FraudPage; onReviewTransaction: (transactionId: string) => void; reviewTransactionId?: string | null }) {
   const [summary, setSummary] = useState<FraudSummary | null>(null);
   const [result, setResult] = useState<PredictionPage | null>(null);
   const [selected, setSelected] = useState<Prediction | null>(null);
@@ -199,7 +199,7 @@ export default function FraudWorkspace({ activePage, onReviewTransaction }: { ac
       </section>}
 
       </>}
-      {activePage === "investigations" && <InvestigationWorkspace />}
+      {activePage === "investigations" && <InvestigationWorkspace initialTransactionId={reviewTransactionId} />}
       {activePage !== "investigations" && <p className="fraud-disclaimer">Important: these are model predictions on synthetic banking data, not confirmed fraud cases or investigator decisions. Probability is a model score, not a calibrated real-world likelihood.</p>}
       {activePage !== "investigations" && <footer>Sentinel · Fraud {activePage === "overview" ? "Overview" : "Monitoring"} <span>Local API · {API_BASE}</span></footer>}
     </>
