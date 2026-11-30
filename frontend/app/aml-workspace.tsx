@@ -50,7 +50,9 @@ function amount(value: string, currency: string) {
   return Number.isFinite(number) ? currency + " " + number.toLocaleString(undefined, { maximumFractionDigits: 2 }) : currency + " " + value;
 }
 
-export default function AMLWorkspace() {
+export type AMLPage = "overview" | "monitoring" | "investigations";
+
+export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [result, setResult] = useState<FindingPage | null>(null);
   const [selected, setSelected] = useState<Finding | null>(null);
@@ -88,7 +90,7 @@ export default function AMLWorkspace() {
     finally { setLoading(false); }
   }, [ruleVersion, typology, severity, search, page]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (activePage === "investigations") return; void refresh(); }, [activePage, refresh]);
 
   const openDetail = async (finding: Finding) => {
     setSelected(finding); setDetailLoading(true); setError("");
@@ -104,7 +106,7 @@ export default function AMLWorkspace() {
     try { setCases(await getJson<CasePage>("/aml/investigations?" + query.toString())); }
     catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
   }, [caseStatusFilter]);
-  useEffect(() => { void refreshCases(); }, [refreshCases]);
+  useEffect(() => { if (activePage !== "investigations") return; void refreshCases(); }, [activePage, refreshCases]);
 
   const openCase = async () => {
     if (!selected) return;
@@ -139,12 +141,14 @@ export default function AMLWorkspace() {
   const coverage = summary ? (summary.inbox_to_ledger_coverage * 100).toFixed(1) + "%" : "—";
 
   return <>
-    <div className="page-heading">
-      <div><div className="eyebrow">AML INTELLIGENCE</div><h1>AML monitoring</h1><p>Review rule-generated transaction and account activity alerts with supporting evidence.</p></div>
-      <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
-    </div>
-    {error && <div className="error-banner"><strong>AML API request failed.</strong> {error}</div>}
-
+    {activePage !== "investigations" && <>
+      <div className="page-heading">
+        <div><div className="eyebrow">AML WORKSPACE</div><h1>{activePage === "overview" ? "AML overview" : "AML monitoring"}</h1><p>{activePage === "overview" ? "A consolidated view of stored AML rule findings and investigation workload." : "Review rule-generated findings, inspect evidence and identify accounts requiring analyst review."}</p></div>
+        <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
+      </div>
+      {error && <div className="error-banner"><strong>AML API request failed.</strong> {error}</div>}
+    </>}
+    {activePage === "overview" && <>
     <div className="fraud-stat-grid">
       <article className="fraud-stat-card"><span>Total findings</span><strong>{summary?.finding_count.toLocaleString() ?? "—"}</strong><small>Stored for selected rule version</small></article>
       <article className="fraud-stat-card"><span>High severity</span><strong className="fraud-number">{highCount.toLocaleString()}</strong><small>Priority review category</small></article>
@@ -160,6 +164,9 @@ export default function AMLWorkspace() {
       <div className="fraud-meta-row"><span>Latest finding <strong>{dateText(summary?.latest_finding_at_utc)}</strong></span><span>Rule version <strong>{ruleVersion}</strong></span></div>
     </section>
 
+
+    </>}
+    {activePage === "monitoring" && <>
     <section className="panel aml-list-panel">
       <div className="panel-heading"><div><h2>AML findings</h2><p>{result ? result.total.toLocaleString() + " matching records" : "Loading findings"}</p></div><span className="panel-count">Newest first</span></div>
       <div className="fraud-toolbar">
@@ -198,6 +205,9 @@ export default function AMLWorkspace() {
       </>}
     </section>}
 
+
+    </>}
+    {activePage === "investigations" && <>
     <section className="panel aml-case-panel">
       <div className="panel-heading"><div><h2>Investigation cases</h2><p>{cases ? cases.total.toLocaleString() + " cases in this view" : "Loading case records"}</p></div><select aria-label="Filter investigation cases" value={caseStatusFilter} onChange={(event) => setCaseStatusFilter(event.target.value)}><option value="ALL">All statuses</option><option value="OPEN">Open</option><option value="UNDER_REVIEW">Under review</option><option value="CLOSED">Closed</option></select></div>
       {caseError && <div className="error-banner"><strong>Investigation action failed.</strong> {caseError}</div>}
@@ -217,7 +227,9 @@ export default function AMLWorkspace() {
       </div>}
     </section>
 
-    <p className="fraud-disclaimer">Important: these are synthetic, rule-based investigation leads. They are not confirmed money laundering, verified suspicious activity reports, or proof of criminal conduct. Inbox-to-ledger coverage measures event representation only; it is not detection recall or model accuracy.</p>
-    <footer>Sentinel · AML Monitoring <span>Monitoring + case workflow · {API_BASE}</span></footer>
+
+    </>}
+    {activePage !== "investigations" && <p className="fraud-disclaimer">Important: these are synthetic, rule-based investigation leads. They are not confirmed money laundering, verified suspicious activity reports, or proof of criminal conduct. Inbox-to-ledger coverage measures event representation only; it is not detection recall or model accuracy.</p>}
+    <footer>Sentinel · AML {activePage[0].toUpperCase() + activePage.slice(1)} <span>Local API · {API_BASE}</span></footer>
   </>;
 }
