@@ -85,10 +85,6 @@ export default function AnalystWorkspace({ activePage, onPageChange }: { activeP
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const changeTab = (next: AnalystPage) => {
-    onPageChange(next); setPage(0); setSearch(""); setSearchInput("");
-    setSelectedCustomer(null); setSelectedAccount(null); setSelectedTransaction(null); setError("");
-  };
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setPage(0); setSearch(searchInput.trim());
   };
@@ -109,6 +105,16 @@ export default function AnalystWorkspace({ activePage, onPageChange }: { activeP
   };
   const currentTotal = activePage === "customers" ? customers?.total || 0 : activePage === "accounts" ? accounts?.total || 0 : transactions?.total || 0;
   const pageCount = Math.max(1, Math.ceil(currentTotal / PAGE_SIZE));
+  const visibleRecords = activePage === "customers" ? customers?.items || [] : activePage === "accounts" ? accounts?.items || [] : transactions?.items || [];
+  const visibleCount = visibleRecords.length;
+  const statusEntries = Object.entries(overview?.transaction_status_counts || {});
+  const channelEntries = Object.entries(overview?.transaction_channel_counts || {});
+  const statusMax = Math.max(1, ...statusEntries.map(([, count]) => count));
+  const channelMax = Math.max(1, ...channelEntries.map(([, count]) => count));
+  const pageCustomerTypes = new Set((customers?.items || []).map((item) => item.customer_type)).size;
+  const pageAccountCurrencies = new Set((accounts?.items || []).map((item) => item.currency)).size;
+  const pageTransactionChannels = new Set((transactions?.items || []).map((item) => item.channel)).size;
+
 
   return <>
     <div className="page-heading">
@@ -125,25 +131,27 @@ export default function AnalystWorkspace({ activePage, onPageChange }: { activeP
       </div>
       <section className="panel analyst-overview-panel">
         <div className="panel-heading"><div><h2>Transaction status</h2><p>Counts from the transaction ledger</p></div></div>
-        <div className="analyst-simple-list">{Object.entries(overview.transaction_status_counts).map(([name, count]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><strong>{count.toLocaleString()}</strong></div>)}</div>
+        <div className="analyst-chart-list">{statusEntries.map(([name, count]) => <div className="analyst-chart-row" key={name}><span>{name.replaceAll("_", " ")}</span><div className="analyst-chart-track"><i style={{ width: ((count / statusMax) * 100) + "%" }} /></div><strong>{count.toLocaleString()}</strong></div>)}</div>
       </section>
       <section className="panel analyst-overview-panel">
         <div className="panel-heading"><div><h2>Transaction channels</h2><p>Number of ledger transactions by channel</p></div></div>
-        <div className="analyst-simple-list">{Object.entries(overview.transaction_channel_counts).map(([name, count]) => <div key={name}><span>{name}</span><strong>{count.toLocaleString()}</strong></div>)}</div>
+        <div className="analyst-chart-list">{channelEntries.map(([name, count]) => <div className="analyst-chart-row" key={name}><span>{name}</span><div className="analyst-chart-track"><i style={{ width: ((count / channelMax) * 100) + "%" }} /></div><strong>{count.toLocaleString()}</strong></div>)}</div>
       </section>
       <section className="panel analyst-overview-panel">
         <div className="panel-heading"><div><h2>Recorded transaction amount by currency</h2><p>Includes all ledger statuses; currencies are not converted or combined</p></div></div>
-        <div className="table-wrap"><table><thead><tr><th>Currency</th><th>Total amount</th><th>Transactions</th></tr></thead><tbody>
-          {overview.transaction_amount_by_currency.map((item) => <tr key={item.currency}><td>{item.currency}</td><td>{money(item.amount, item.currency)}</td><td>{item.transaction_count.toLocaleString()}</td></tr>)}
-          {!overview.transaction_amount_by_currency.length && <tr><td colSpan={3} className="empty">No transaction amounts available</td></tr>}
-        </tbody></table></div>
+        <div className="analyst-currency-grid">{overview.transaction_amount_by_currency.map((item) => <article className="analyst-currency-card" key={item.currency}><span>{item.currency} · RECORDED AMOUNT</span><strong>{money(item.amount, item.currency)}</strong><small>{item.transaction_count.toLocaleString()} ledger transactions</small></article>)}{!overview.transaction_amount_by_currency.length && <p className="empty">No transaction amounts available</p>}</div>
       </section>
       <p className="notice">{overview.interpretation}</p>
     </> : <div className="panel empty">{loading ? "Loading overview…" : "No overview data available."}</div>}</>}
 
     {activePage !== "overview" && <>
+      <div className="fraud-stat-grid analyst-stat-grid">
+        <article className="fraud-stat-card"><span>Matching records</span><strong>{currentTotal.toLocaleString()}</strong><small>Records matching current search</small></article>
+        <article className="fraud-stat-card"><span>Visible on this page</span><strong>{visibleCount.toLocaleString()}</strong><small>Current page only · maximum {PAGE_SIZE}</small></article>
+        <article className="fraud-stat-card"><span>{activePage === "customers" ? "Customer types on page" : activePage === "accounts" ? "Currencies on page" : "Channels on page"}</span><strong>{activePage === "customers" ? pageCustomerTypes : activePage === "accounts" ? pageAccountCurrencies : pageTransactionChannels}</strong><small>Distinct values in visible records</small></article>
+      </div>
       <section className="panel analyst-list-panel">
-        <div className="panel-heading"><div><h2>{activePage[0].toUpperCase() + activePage.slice(1)}</h2><p>{currentTotal.toLocaleString()} matching records</p></div></div>
+        <div className="panel-heading"><div><h2>{activePage[0].toUpperCase() + activePage.slice(1)} records</h2><p>{currentTotal.toLocaleString()} matching records</p></div></div>
         <div className="fraud-toolbar">
           <form className="fraud-search" onSubmit={submitSearch}>
             <input aria-label={"Search " + activePage} value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={activePage === "customers" ? "Search customer ID, name or city" : activePage === "accounts" ? "Search account or customer" : "Search transaction or account"} />
