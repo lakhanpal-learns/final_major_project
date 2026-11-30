@@ -79,14 +79,23 @@ export default function MonitoringWorkspace({ activePage }: { activePage: Monito
       getJson<FraudSummary>("/fraud/summary"),
       getJson<AMLSummary>("/aml/summary?rule_version=aml_rules_v3")
     ]);
-    const setters = [setHealth, setSimulation, setLake, setQuality, setPolicy, setAnalyst, setFraud, setAml] as const;
     const names = ["API health", "Simulation worker", "Data lake status", "Data quality", "Recovery policy", "PostgreSQL read path", "Fraud summary", "AML summary"];
     const nextErrors: Record<string, string> = {};
     requests.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        (setters[index] as (value: unknown) => void)(result.value);
-      } else {
+      if (result.status === "rejected") {
         nextErrors[names[index]] = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        return;
+      }
+      switch (index) {
+        case 0: setHealth(result.value as Health); break;
+        case 1: setSimulation(result.value as Simulation); break;
+        case 2: setLake(result.value as LakeStatus); break;
+        case 3: setQuality(result.value as Quality); break;
+        case 4: setPolicy(result.value as Policy); break;
+        case 5: setAnalyst(result.value as AnalystOverview); break;
+        case 6: setFraud(result.value as FraudSummary); break;
+        case 7: setAml(result.value as AMLSummary); break;
+        default: break;
       }
     });
     setErrors(nextErrors);
