@@ -149,7 +149,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
       {error && <div className="error-banner"><strong>AML API request failed.</strong> {error}</div>}
     </>}
     {activePage === "overview" && <>
-    <div className="fraud-stat-grid">
+    <div className="fraud-stat-grid aml-overview-stats">
       <article className="fraud-stat-card"><span>Total findings</span><strong>{summary?.finding_count.toLocaleString() ?? "—"}</strong><small>Stored for selected rule version</small></article>
       <article className="fraud-stat-card"><span>High severity</span><strong className="fraud-number">{highCount.toLocaleString()}</strong><small>Priority review category</small></article>
       <article className="fraud-stat-card"><span>Medium severity</span><strong>{mediumCount.toLocaleString()}</strong><small>Rule-generated review category</small></article>
