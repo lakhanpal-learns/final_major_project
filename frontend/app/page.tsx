@@ -106,10 +106,11 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (workspace !== "data-lake") return;
     void refresh();
     const timer = window.setInterval(() => void refresh(), 60000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, workspace]);
 
   const layers = status?.layers || {};
   const checks = quality?.checks || status?.checks || [];
