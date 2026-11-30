@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type Overview = {
   customer_count: number;
@@ -55,8 +56,6 @@ export default function AnalystWorkspace() {
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [channel, setChannel] = useState("");
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -73,12 +72,10 @@ export default function AnalystWorkspace() {
       if (tab === "customers" && search) params.set("search", search);
       if (tab === "accounts") {
         if (search) params.set("search", search);
-        if (status) params.set("status", status);
       }
       if (tab === "transactions") {
         if (search) params.set("search", search);
         if (status) params.set("status", status);
-        if (channel) params.set("channel", channel);
       }
       try {
         if (tab === "customers") setCustomers(await getJson<Page<Customer>>("/analyst/customers?" + params));
@@ -87,15 +84,15 @@ export default function AnalystWorkspace() {
       } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     }
     setLoading(false);
-  }, [tab, page, search, status, channel]);
+  }, [tab, page, search]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
   const changeTab = (next: Tab) => {
-    setTab(next); setPage(0); setSearch(""); setSearchInput(""); setStatus(""); setChannel("");
+    setTab(next); setPage(0); setSearch(""); setSearchInput("");
     setSelectedCustomer(null); setSelectedAccount(null); setSelectedTransaction(null); setError("");
   };
-  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setPage(0); setSearch(searchInput.trim());
   };
   const openCustomer = async (id: string) => {
@@ -160,11 +157,6 @@ export default function AnalystWorkspace() {
             <input aria-label={"Search " + tab} value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={tab === "customers" ? "Search customer ID, name or city" : tab === "accounts" ? "Search account or customer" : "Search transaction or account"} />
             <button type="submit" className="refresh-button">Search</button>
           </form>
-          {tab !== "customers" && <select aria-label="Filter status" value={status} onChange={(event) => { setPage(0); setStatus(event.target.value); }}>
-            <option value="">All statuses</option>
-            {tab === "accounts" ? <><option value="ACTIVE">Active</option><option value="CLOSED">Closed</option></> : <><option value="COMPLETED">Completed</option><option value="FAILED">Failed</option><option value="PENDING">Pending</option></>}
-          </select>}
-          {tab === "transactions" && <select aria-label="Filter channel" value={channel} onChange={(event) => { setPage(0); setChannel(event.target.value); }}><option value="">All channels</option><option value="UPI">UPI</option><option value="NEFT">NEFT</option><option value="IMPS">IMPS</option><option value="ATM">ATM</option><option value="WEB">WEB</option><option value="MOBILE">MOBILE</option></select>}
         </div>
         <div className="table-wrap">
           {tab === "customers" && <table className="analyst-table"><thead><tr><th>Customer ID</th><th>Name</th><th>Type</th><th>City</th><th>Created</th></tr></thead><tbody>
