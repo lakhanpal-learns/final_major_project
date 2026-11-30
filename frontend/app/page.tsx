@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import FraudWorkspace, { type FraudPage } from "./fraud-workspace";
-import AMLWorkspace from "./aml-workspace";
+import AMLWorkspace, { type AMLPage } from "./aml-workspace";
 import AnalystWorkspace, { type AnalystPage } from "./analyst-workspace";
 
 type Layer = {
@@ -85,6 +85,7 @@ export default function DashboardPage() {
   const [workspace, setWorkspace] = useState<"data-lake" | "fraud" | "aml" | "analyst">("data-lake");
   const [analystPage, setAnalystPage] = useState<AnalystPage>("overview");
   const [fraudPage, setFraudPage] = useState<FraudPage>("overview");
+  const [amlPage, setAmlPage] = useState<AMLPage>("overview");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -134,7 +135,10 @@ export default function DashboardPage() {
         </div>}
         <div className="side-label">MONITORING</div>
         <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
-        <button className={"nav-item nav-button " + (workspace === "aml" ? "active" : "muted")} onClick={() => setWorkspace("aml")}><span className="nav-icon">⌘</span> AML monitoring</button>
+        <button className={"nav-item nav-button " + (workspace === "aml" ? "active" : "muted")} onClick={() => setWorkspace("aml")}><span className="nav-icon">⌘</span> AML workspace</button>
+        {workspace === "aml" && <div className="nav-children" aria-label="AML workspace pages">
+          {([{id:"overview",label:"Overview",icon:"▦"},{id:"monitoring",label:"Monitoring",icon:"⌁"},{id:"investigations",label:"Investigations",icon:"◎"}] as {id:AMLPage;label:string;icon:string}[]).map((item) => <button key={item.id} className={"nav-child " + (amlPage === item.id ? "active" : "")} onClick={() => { setWorkspace("aml"); setAmlPage(item.id); }}><span>{item.icon}</span>{item.label}</button>)}
+        </div>}
         <div className="side-bottom">
           <span className="live-dot" /> Local environment
           <small>Banking intelligence platform</small>
@@ -143,12 +147,12 @@ export default function DashboardPage() {
 
       <section className="main-area">
         <header className="topbar">
-          <div className="breadcrumb">Sentinel <span>/</span> {workspace === "analyst" || workspace === "fraud" ? "Workspaces" : "Monitoring"} <span>/</span> <strong>{workspace === "analyst" ? "Analyst / " + analystPage[0].toUpperCase() + analystPage.slice(1) : workspace === "fraud" ? "Fraud / " + fraudPage[0].toUpperCase() + fraudPage.slice(1) : workspace === "data-lake" ? "Data lake" : "AML monitoring"}</strong></div>
+          <div className="breadcrumb">Sentinel <span>/</span> {workspace === "analyst" || workspace === "fraud" || workspace === "aml" ? "Workspaces" : "Monitoring"} <span>/</span> <strong>{workspace === "analyst" ? "Analyst / " + analystPage[0].toUpperCase() + analystPage.slice(1) : workspace === "fraud" ? "Fraud / " + fraudPage[0].toUpperCase() + fraudPage.slice(1) : workspace === "data-lake" ? "Data lake" : "AML / " + amlPage[0].toUpperCase() + amlPage.slice(1)}</strong></div>
           <div className="top-actions"><span className="environment">LOCAL · SYNTHETIC DATA</span>{workspace === "data-lake" && <button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button>}</div>
         </header>
 
         <div className="content">
-          {workspace === "analyst" ? <AnalystWorkspace key={analystPage} activePage={analystPage} /> : workspace === "fraud" ? <FraudWorkspace key={fraudPage} activePage={fraudPage} /> : workspace === "aml" ? <AMLWorkspace /> : <>
+          {workspace === "analyst" ? <AnalystWorkspace key={analystPage} activePage={analystPage} /> : workspace === "fraud" ? <FraudWorkspace key={fraudPage} activePage={fraudPage} /> : workspace === "aml" ? <AMLWorkspace key={amlPage} activePage={amlPage} /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
