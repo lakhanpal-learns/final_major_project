@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.database import create_schema
 from app.db.repository import save_registry
-from app.db.tables import AccountRow, TransactionRow
+from app.db.tables import AccountRow, OutboxEventRow, TransactionRow
 from app.services.live_banking_engine import LiveBankingEngine
 from app.services.registry import build_registry
 
@@ -83,6 +83,9 @@ def test_live_generator_injects_two_fraud_transfers_per_2000_window(session_fact
         assert transaction.is_aml_suspicious is False
         assert transaction.fraud_scenario == "CONTROLLED_HIGH_VALUE_TRANSFER"
         assert transaction.aml_typology is None
+        outbox = session.query(OutboxEventRow).filter_by(aggregate_id=transaction_id).one()
+        assert "is_fraud" not in outbox.payload["transaction"]
+        assert "is_aml_suspicious" not in outbox.payload["transaction"]
     assert engine.status()["generated_fraud_transactions"] == 1
     assert engine.status()["generated_transactions"] == 1000
 
