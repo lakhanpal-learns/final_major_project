@@ -234,3 +234,14 @@ footer{display:flex;justify-content:space-between;color:#9aa3b1;font-size:10px;p
 .analyst-detail-panel{border-color:#dfe5f0;box-shadow:0 7px 22px #1720330a}
 @media(max-width:900px){.sidebar{width:205px}.topbar{padding:0 20px}.content{padding:26px 20px}}
 @media(max-width:700px){.shell{display:block}.sidebar{width:100%;padding:15px;min-height:auto}.brand{padding:0 8px 18px}.side-bottom{display:none}.nav-children{margin-bottom:8px}.analyst-stat-grid{grid-template-columns:1fr}.content{padding:22px 14px}.topbar{padding:0 14px}}
+
+.analyst-chart-list{display:grid;gap:14px}
+.analyst-chart-row{display:grid;grid-template-columns:120px minmax(60px,1fr) 70px;align-items:center;gap:12px;font-size:11px;color:#657188}
+.analyst-chart-track{height:9px;border-radius:20px;background:#edf0f5;overflow:hidden}
+.analyst-chart-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#7185f2,#4c65d8)}
+.analyst-chart-row strong{text-align:right;font:600 10px 'DM Mono',monospace;color:#3c4960}
+.analyst-currency-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.analyst-currency-card{border:1px solid #e8ecf3;border-radius:9px;padding:15px;background:#fbfcfe}
+.analyst-currency-card span{display:block;font:500 10px 'DM Mono',monospace;color:#8792a5}
+.analyst-currency-card strong{display:block;margin:8px 0 4px;font:700 18px Manrope,sans-serif;color:#344158}
+.analyst-currency-card small{font-size:10px;color:#8993a4}
