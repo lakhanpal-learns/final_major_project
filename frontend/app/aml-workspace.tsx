@@ -67,10 +67,6 @@ export default function AMLWorkspace() {
         getJson<FindingPage>("/aml/findings?" + params.toString())
       ]);
       setSummary(summaryData); setResult(findingsData);
-      if (selected) {
-        const stillVisible = findingsData.items.find((item) => item.finding_id === selected.finding_id);
-        if (!stillVisible && !search && typology === "ALL" && severity === "ALL" && page === 0) setSelected(null);
-      }
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setLoading(false); }
   }, [ruleVersion, typology, severity, search, page]);
