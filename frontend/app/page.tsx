@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import FraudWorkspace from "./fraud-workspace";
 import InvestigationWorkspace from "./investigation-workspace";
 import AMLWorkspace from "./aml-workspace";
+import AnalystWorkspace from "./analyst-workspace";
 
 type Layer = {
   exists?: boolean;
@@ -82,7 +83,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
-  const [workspace, setWorkspace] = useState<"data-lake" | "fraud" | "investigations" | "aml">("data-lake");
+  const [workspace, setWorkspace] = useState<"data-lake" | "fraud" | "investigations" | "aml" | "analyst">("data-lake");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -120,6 +121,8 @@ export default function DashboardPage() {
     <main className="shell">
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">S</span><span>sentinel<span className="brand-dot">.</span></span></div>
+        <div className="side-label">WORKSPACES</div>
+        <button className={"nav-item nav-button " + (workspace === "analyst" ? "active" : "muted")} onClick={() => setWorkspace("analyst")}><span className="nav-icon">⌕</span> Analyst workspace</button>
         <div className="side-label">MONITORING</div>
         <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
         <button className={"nav-item nav-button " + (workspace === "fraud" ? "active" : "muted")} onClick={() => setWorkspace("fraud")}><span className="nav-icon">⌁</span> Fraud monitoring</button>
@@ -138,7 +141,7 @@ export default function DashboardPage() {
         </header>
 
         <div className="content">
-          {workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
+          {workspace === "analyst" ? <AnalystWorkspace /> : workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
