@@ -45,7 +45,7 @@ function money(value: string, currency: string) {
   return currency + " " + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export default function AnalystWorkspace({ activePage, onPageChange }: { activePage: AnalystPage; onPageChange: (page: AnalystPage) => void }) {
+export default function AnalystWorkspace({ activePage }: { activePage: AnalystPage }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [customers, setCustomers] = useState<Page<Customer> | null>(null);
   const [accounts, setAccounts] = useState<Page<Account> | null>(null);
