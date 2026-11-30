@@ -61,7 +61,7 @@ function dateLabel(value: string | null) {
 
 export type FraudPage = "overview" | "monitoring" | "investigations";
 
-export default function FraudWorkspace({ activePage }: { activePage: FraudPage }) {
+export default function FraudWorkspace({ activePage, onReviewTransaction }: { activePage: FraudPage; onReviewTransaction: (transactionId: string) => void }) {
   const [summary, setSummary] = useState<FraudSummary | null>(null);
   const [result, setResult] = useState<PredictionPage | null>(null);
   const [selected, setSelected] = useState<Prediction | null>(null);
@@ -194,6 +194,7 @@ export default function FraudWorkspace({ activePage }: { activePage: FraudPage }
             <div><h3>Sender</h3><p><span>Customer</span><strong>{detail.sender.customer_name}</strong></p><p><span>Account</span><strong>{detail.sender.account_number}</strong></p><p><span>Account ID</span><strong>{detail.sender.account_id}</strong></p></div>
             <div><h3>Receiver</h3><p><span>Customer</span><strong>{detail.receiver.customer_name}</strong></p><p><span>Account</span><strong>{detail.receiver.account_number}</strong></p><p><span>Account ID</span><strong>{detail.receiver.account_id}</strong></p></div>
           </div>
+          {detail.predicted_is_fraud && <div className="investigation-actions"><span className="notice">A model flag is a review lead, not confirmation of fraud.</span><button className="primary-button" onClick={() => onReviewTransaction(detail.transaction_id)}>Review / Open investigation</button></div>}
         </>}
       </section>}
 
