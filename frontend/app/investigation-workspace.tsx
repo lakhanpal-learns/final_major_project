@@ -172,7 +172,7 @@ export default function InvestigationWorkspace() {
       </form>
       <div className="investigation-history"><h3>Investigation history</h3>{selected.history.map((entry) => <article key={entry.history_id}><div><strong>{entry.action.replaceAll("_", " ").replaceAll("+", " · ")}</strong><time>{dateText(entry.created_at_utc)}</time></div><p>Status: {entry.status} · Assigned: {entry.assigned_to || "Unassigned"}</p>{entry.note && <blockquote>{entry.note}</blockquote>}</article>)}{!selected.history.length && <p className="empty">No history entries.</p>}</div>
     </section>}
-    <p className="fraud-disclaimer">Investigation status and notes are workflow records, not proof of criminal activity. The model's predicted-fraud decision and probability are displayed separately and are not modified by investigator actions.</p>
+    <p className="fraud-disclaimer">Investigation status and notes are workflow records, not proof of criminal activity. The model&apos;s predicted-fraud decision and probability are displayed separately and are not modified by investigator actions.</p>
     <footer>Sentinel · Fraud Investigation <span>Local API · {API_BASE}</span></footer>
   </>;
 }
