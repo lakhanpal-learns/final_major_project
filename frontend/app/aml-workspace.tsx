@@ -66,6 +66,10 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [cases, setCases] = useState<CasePage | null>(null);
+  const [candidateFindings, setCandidateFindings] = useState<Finding[]>([]);
+  const [openFindingId, setOpenFindingId] = useState("");
+  const [openCaseAssignee, setOpenCaseAssignee] = useState("");
+  const [openCaseNote, setOpenCaseNote] = useState("");
   const [caseStatusFilter, setCaseStatusFilter] = useState("ALL");
   const [activeCase, setActiveCase] = useState<AMLCase | null>(null);
   const [caseAssignee, setCaseAssignee] = useState("");
@@ -103,17 +107,29 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
   const refreshCases = useCallback(async () => {
     const query = new URLSearchParams({ limit: "50", offset: "0" });
     if (caseStatusFilter !== "ALL") query.set("status", caseStatusFilter);
-    try { setCases(await getJson<CasePage>("/aml/investigations?" + query.toString())); }
-    catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
-  }, [caseStatusFilter]);
+    try {
+      const [casePage, findingPage] = await Promise.all([
+        getJson<CasePage>("/aml/investigations?" + query.toString()),
+        getJson<FindingPage>("/aml/findings?" + new URLSearchParams({ rule_version: ruleVersion, limit: "100", offset: "0" }).toString())
+      ]);
+      setCases(casePage); setCandidateFindings(findingPage.items);
+      setOpenFindingId((current) => current || findingPage.items[0]?.finding_id || "");
+    } catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
+  }, [caseStatusFilter, ruleVersion]);
   useEffect(() => { if (activePage === "monitoring") return; void refreshCases(); }, [activePage, refreshCases]);
 
-  const openCase = async () => {
-    if (!selected) return;
+  const openCase = async (findingId?: string, fromQueue = false) => {
+    const targetFindingId = findingId || selected?.finding_id;
+    if (!targetFindingId) return;
     setCaseBusy(true); setCaseError("");
     try {
-      const created = await sendJson<AMLCase>("/aml/investigations", "POST", { finding_id: selected.finding_id, assigned_to: caseAssignee.trim() || null, note: caseNote.trim() || null });
-      setActiveCase(created); setCaseNote(""); await refreshCases();
+      const created = await sendJson<AMLCase>("/aml/investigations", "POST", {
+        finding_id: targetFindingId,
+        assigned_to: (fromQueue ? openCaseAssignee : caseAssignee).trim() || null,
+        note: (fromQueue ? openCaseNote : caseNote).trim() || null
+      });
+      setActiveCase(created); setCaseNote(""); setOpenCaseNote(""); setOpenCaseAssignee("");
+      await refreshCases(); setCaseStatusFilter("ALL");
     } catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setCaseBusy(false); }
   };
@@ -182,7 +198,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
           <td><button className="transaction-link" onClick={() => void openDetail(item)}>{label(item.typology)}</button><small>{item.rule_version}</small></td>
           <td><span className={"aml-severity severity-" + item.severity.toLowerCase()}>{item.severity}</span></td>
           <td><span className="party-name">{item.subject_account.customer_name}</span><small>{item.subject_account.account_id} · {item.subject_account.account_type}</small></td>
-          <td><span className="aml-transaction-id">{item.transaction.transaction_id}</span><small>{item.transaction.channel} · {item.transaction.status}</small></td>
+          <td><button className="transaction-link" onClick={() => void openDetail(item)}>{item.transaction.transaction_id}</button><small>{item.transaction.channel} · {item.transaction.status}</small></td>
           <td className="amount-cell">{amount(item.transaction.amount, item.transaction.currency)}</td>
           <td className="date-cell">{dateText(item.created_at_utc)}</td>
         </tr>)}
@@ -201,7 +217,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
           <div><h3>Related accounts</h3>{selected.related_account_ids.length ? selected.related_account_ids.map((id) => <p key={id}><span>Account</span><strong>{id}</strong></p>) : <p><span>Related accounts</span><strong>None supplied</strong></p>}<p><span>Event ID</span><strong>{selected.event_id}</strong></p></div>
         </div>
         <div className="aml-evidence"><h3>Rule evidence</h3><pre>{JSON.stringify(selected.evidence, null, 2)}</pre></div>
-        <div className="aml-open-case"><label>Assign analyst (optional)<input value={caseAssignee} onChange={(event) => setCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label><label>Opening note (optional)<textarea value={caseNote} onChange={(event) => setCaseNote(event.target.value)} maxLength={4000} rows={2} placeholder="Initial investigation context…" /></label><button className="refresh-button" disabled={caseBusy} onClick={() => void openCase()}>Open investigation case</button></div>
+        <div className="aml-open-case"><label>Assign analyst (optional)<input value={caseAssignee} onChange={(event) => setCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label><label>Opening note (optional)<textarea value={caseNote} onChange={(event) => setCaseNote(event.target.value)} maxLength={4000} rows={2} placeholder="Initial investigation context…" /></label><button className="refresh-button" disabled={caseBusy} onClick={() => void openCase(selected.finding_id)}>Open investigation case</button></div>
 
       </>}
     </section>}
@@ -209,6 +225,26 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
 
     </>}
     {activePage === "investigations" && <>
+    <div className="page-heading">
+      <div><div className="eyebrow">CASE MANAGEMENT</div><h1>AML investigations</h1><p>Manage analyst review separately from automated AML rule findings.</p></div>
+      <button className="refresh-button" onClick={() => void refreshCases()} disabled={caseBusy}>↻ Refresh</button>
+    </div>
+    <div className="fraud-stat-grid investigation-stats">
+      <article className="fraud-stat-card"><span>All investigations</span><strong>{cases?.total.toLocaleString() ?? "—"}</strong><small>{caseStatusFilter === "ALL" ? "Current result count" : "Matching selected status"}</small></article>
+      <article className="fraud-stat-card"><span>AML finding candidates</span><strong>{candidateFindings.length.toLocaleString()}</strong><small>First 100 findings for {ruleVersion}</small></article>
+      <article className="fraud-stat-card"><span>Available to open</span><strong>{candidateFindings.filter((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)).length.toLocaleString()}</strong><small>Loaded findings without a listed investigation</small></article>
+      <article className="fraud-stat-card"><span>Selected case</span><strong>{activeCase ? label(activeCase.status) : "—"}</strong><small>{activeCase?.finding_id || "No case selected"}</small></article>
+    </div>
+    <section className="panel investigation-open-panel">
+      <div className="panel-heading"><div><h2>Open an investigation</h2><p>Select an existing AML finding as the source for this case.</p></div><span className="tag tag-muted">FINDING ≠ CONFIRMED MONEY LAUNDERING</span></div>
+      <div className="investigation-form">
+        <label>AML finding<select value={openFindingId} onChange={(event) => setOpenFindingId(event.target.value)}><option value="">Select an AML finding</option>{candidateFindings.filter((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)).map((finding) => <option key={finding.finding_id} value={finding.finding_id}>{finding.finding_id.slice(0, 12)}… · {label(finding.typology)} · {finding.severity} · {amount(finding.transaction.amount, finding.transaction.currency)}</option>)}</select></label>
+        <label>Assign to (optional)<input value={openCaseAssignee} onChange={(event) => setOpenCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label>
+        <label>Opening note (optional)<input value={openCaseNote} onChange={(event) => setOpenCaseNote(event.target.value)} maxLength={4000} placeholder="Initial investigation context" /></label>
+        <button className="primary-button" disabled={caseBusy || !openFindingId || candidateFindings.every((finding) => finding.finding_id !== openFindingId) || cases?.items.some((item) => item.finding_id === openFindingId)} onClick={() => void openCase(openFindingId, true)}>{caseBusy ? "Opening…" : "Open investigation"}</button>
+      </div>
+      {!candidateFindings.some((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)) && <p className="form-hint">No unopened AML findings in the first 100 candidates. This selector is a convenience list, not a complete search.</p>}
+    </section>
     <section className="panel aml-case-panel">
       <div className="panel-heading"><div><h2>Investigation cases</h2><p>{cases ? cases.total.toLocaleString() + " cases in this view" : "Loading case records"}</p></div><select aria-label="Filter investigation cases" value={caseStatusFilter} onChange={(event) => setCaseStatusFilter(event.target.value)}><option value="ALL">All statuses</option><option value="OPEN">Open</option><option value="UNDER_REVIEW">Under review</option><option value="CLOSED">Closed</option></select></div>
       {caseError && <div className="error-banner"><strong>Investigation action failed.</strong> {caseError}</div>}
