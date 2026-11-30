@@ -133,13 +133,13 @@ export default function DashboardPage() {
         {workspace === "fraud" && <div className="nav-children" aria-label="Fraud workspace pages">
           {([{id:"overview",label:"Overview",icon:"▦"},{id:"monitoring",label:"Monitoring",icon:"⌁"},{id:"investigations",label:"Investigations",icon:"◎"}] as {id:FraudPage;label:string;icon:string}[]).map((item) => <button key={item.id} className={"nav-child " + (fraudPage === item.id ? "active" : "")} onClick={() => { setWorkspace("fraud"); setFraudPage(item.id); }}><span>{item.icon}</span>{item.label}</button>)}
         </div>}
-        <div className="side-label">MONITORING</div>
-        <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
         <button className={"nav-item nav-button " + (workspace === "aml" ? "active" : "muted")} onClick={() => setWorkspace("aml")}><span className="nav-icon">⌘</span> AML workspace</button>
         {workspace === "aml" && <div className="nav-children" aria-label="AML workspace pages">
           {([{id:"overview",label:"Overview",icon:"▦"},{id:"monitoring",label:"Monitoring",icon:"⌁"},{id:"investigations",label:"Investigations",icon:"◎"}] as {id:AMLPage;label:string;icon:string}[]).map((item) => <button key={item.id} className={"nav-child " + (amlPage === item.id ? "active" : "")} onClick={() => { setWorkspace("aml"); setAmlPage(item.id); }}><span>{item.icon}</span>{item.label}</button>)}
         </div>}
-        <div className="side-bottom">
+        <div className="side-label">MONITORING</div>
+        <button className={"nav-item nav-button " + (workspace === "data-lake" ? "active" : "muted")} onClick={() => setWorkspace("data-lake")}><span className="nav-icon">▦</span> Data lake</button>
+<div className="side-bottom">
           <span className="live-dot" /> Local environment
           <small>Banking intelligence platform</small>
         </div>
