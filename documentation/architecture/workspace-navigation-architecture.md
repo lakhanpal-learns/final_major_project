@@ -1,146 +1,140 @@
 # Sentinel Workspace Navigation Architecture
 
-**Status:** Proposed navigation requirement — not implemented yet  
+**Status:** Implemented in the frontend; local lint, production build and browser verification pending  
 **Scope:** Main sidebar information architecture and workspace/page ownership  
-**Project:** Sentinel — Banking Fraud Detection and AML Intelligence Platform
+**Project:** Sentinel — Banking Fraud Detection and Anti-Money Laundering Intelligence Platform
 
-## 1. Requirement
+## 1. Navigation model
 
-Sentinel's main sidebar must be organized into distinct **workspaces**. A workspace is a parent navigation section. Each workspace contains multiple independent pages. Selecting a page displays that page in the main content area.
+The main sidebar is organized into top-level workspaces. Each workspace owns a small set of child pages. Selecting a child page changes the main content area without duplicating the underlying feature.
 
-The current `MONITORING` section is not a permanent container for every monitoring-related page. Existing pages must be reassigned to the workspace that owns the corresponding business or operational responsibility.
+Rules:
+- Each page has one clear owning workspace.
+- Keep the number of pages focused on distinct user tasks.
+- Reuse existing API endpoints and workflows; do not duplicate implementations.
+- Operational health must be based on observable measurements. If a metric is not instrumented, display **Not measured** or **Unavailable**.
+- Model evaluation statistics are not live infrastructure health.
+- Synthetic model findings and predictions are not confirmed financial crime outcomes.
 
-Requirements:
+## 2. Current workspace hierarchy
 
-- Workspaces are the top-level sections in the main sidebar.
-- Each workspace can expand/collapse to reveal its child pages.
-- Each child page has one clear owning workspace.
-- Selecting a child page changes the main content area while keeping the user inside the application.
-- Do not duplicate the same page under multiple workspaces.
-- Reorganize existing pages rather than creating duplicate versions.
-- Define the complete page hierarchy before changing the frontend navigation.
-- This document describes the proposed information architecture; it does not claim that all listed pages or monitoring metrics are implemented.
-
-## 2. Proposed workspace hierarchy
-
-The following is the current working proposal. Page names and boundaries can be refined before implementation.
-
-```mermaid
+\`\`\`mermaid
 flowchart TB
     S["SENTINEL — Main Sidebar"]
 
+    S --> M["MONITORING WORKSPACE"]
+    M --> M1["System Overview"]
+    M --> M2["Pipeline Monitoring"]
+    M --> M3["Infrastructure Monitoring"]
+    M --> M4["Data & Model Monitoring"]
+
     S --> F["FRAUD WORKSPACE"]
-    F --> FM["Fraud Monitoring"]
-    F --> FI["Fraud Investigations"]
+    F --> F1["Overview"]
+    F --> F2["Monitoring"]
+    F --> F3["Investigations"]
 
     S --> A["AML WORKSPACE"]
-    A --> AM["AML Monitoring"]
-    A --> AI["AML Investigations"]
-
-    S --> SYS["SYSTEM MONITORING WORKSPACE"]
-    SYS --> SO["System Overview"]
-    SYS --> DL["Data Lake Monitoring"]
-    SYS --> EP["End-to-End Pipeline Monitoring"]
-    SYS --> BE["Backend & API Monitoring"]
-    SYS --> KF["Kafka & Event Processing"]
-    SYS --> DE["Data Engineering Checks"]
-    SYS --> MP["Model / Detection Performance"]
-    SYS --> DQ["Data Quality & Reconciliation"]
+    A --> A1["Overview"]
+    A --> A2["Monitoring"]
+    A --> A3["Investigations"]
 
     S --> AN["ANALYST WORKSPACE"]
-    AN --> AP["Analytical pages — to be defined"]
+    AN --> AN1["Overview"]
+    AN --> AN2["Customers"]
+    AN --> AN3["Accounts"]
+    AN --> AN4["Transactions"]
+\`\`\`
 
-    FM --> C["Main Content Area"]
-    FI --> C
-    AM --> C
-    AI --> C
-    SO --> C
-    DL --> C
-    EP --> C
-    BE --> C
-    KF --> C
-    DE --> C
-    MP --> C
-    DQ --> C
-    AP --> C
-```
+## 3. Monitoring Workspace responsibilities
 
-## 3. Workspace responsibilities
+### System Overview
+A concise cross-platform summary of:
+- FastAPI process response from \`GET /health\`.
+- Database-backed read-path success from the Analyst overview query.
+- Local synthetic generator process state.
+- Data lake filesystem status.
+- Persisted fraud prediction and AML V3 finding counts.
+- Kafka and consumer-lag visibility, explicitly marked unmeasured where no live measurement exists.
+
+### Pipeline Monitoring
+Shows the known processing path and its evidence:
+1. Synthetic transaction generator.
+2. PostgreSQL canonical ledger.
+3. Transactional outbox.
+4. Kafka broker/topic.
+5. Fraud inference outputs.
+6. AML findings.
+7. Data lake Bronze/Silver/Quarantine/Gold evidence.
+
+The current API exposes generator state, ledger query counts, persisted fraud/AML summaries and data-lake partition/layer evidence. It does **not** currently expose outbox publisher throughput/backlog, active Kafka broker health, consumer lag or end-to-end latency. Those stages must remain explicitly unmeasured; persisted output counts alone do not prove a healthy live pipeline.
+
+### Infrastructure Monitoring
+Shows:
+- FastAPI process liveness.
+- PostgreSQL query success as a point-in-time read-path check, not a continuous database uptime monitor.
+- Synthetic generator process state and last reported error.
+- Kafka broker and consumer-lag fields only when actually measured.
+- Data lake filesystem inspection status.
+
+Host CPU, memory, disk pressure, container restarts and network health are not currently collected and must not be represented as healthy.
+
+### Data & Model Monitoring
+Consolidates the existing Data Lake page with the key persisted detection summaries:
+- Bronze, Silver, Quarantine and Gold file/row visibility.
+- Partition progress and offset evidence returned by the data lake inspector.
+- Cross-layer quality and reconciliation checks.
+- Gold output presence and read-only recovery policy.
+- Fraud model version, prediction counts, average score and decision threshold.
+- AML V3 finding counts, severity and typology distribution.
+
+Important interpretation:
+- Layer row totals are not deduplicated across layers.
+- Fraud outputs are model predictions, not confirmed fraud.
+- AML findings are synthetic rule-based review leads, not confirmed money laundering.
+- Inbox-to-ledger coverage is a persistence/reconciliation ratio, not AML recall or accuracy.
+- Model evaluation metrics and live system health must remain separate.
+
+## 4. Domain workspaces
 
 ### Fraud Workspace
-
-Owns fraud-specific operational and casework pages:
-
-- **Fraud Monitoring:** review fraud model predictions, scores, thresholds and related transaction details.
-- **Fraud Investigations:** manage investigation cases originating from fraud findings/predictions.
+- **Overview:** persisted fraud prediction counts and model decision distribution.
+- **Monitoring:** prediction queue, filters, transaction context and review handoff.
+- **Investigations:** case assignment, status, notes and append-only history.
 
 ### AML Workspace
-
-Owns AML-specific monitoring and investigation pages:
-
-- **AML Monitoring:** review AML findings, typologies, severity and supporting evidence.
-- **AML Investigations:** manage cases originating from AML findings.
-
-### System Monitoring Workspace
-
-Owns platform operations, data engineering observability and system-level performance. It should provide visibility across the complete Sentinel processing path, including:
-
-- Overall platform/service status.
-- Data lake status and Bronze/Silver/Gold processing.
-- End-to-end transaction/event pipeline checkpoints.
-- Backend and API availability/errors.
-- Kafka topics, consumer processing, offsets and lag where measurable.
-- Data engineering ingestion and transformation checks.
-- Fraud model evaluation/performance and AML rule/detection evaluation.
-- Data quality, reconciliation, quarantine and recovery checks.
-
-**Evidence rule:** show a metric only when its source and measurement are available. If a capability is not instrumented or a metric has not been measured, show it as unavailable/not instrumented rather than inventing a healthy status or value. Model evaluation metrics must be distinguished from live operational health.
+- **Overview:** AML V3 finding/severity/typology summary and case workload.
+- **Monitoring:** finding queue, evidence and review handoff.
+- **Investigations:** case assignment, status, notes and append-only history.
 
 ### Analyst Workspace
+- **Overview:** canonical customer, account and transaction summaries.
+- **Customers:** customer records and details.
+- **Accounts:** account records and details.
+- **Transactions:** canonical ledger transactions and details.
 
-A separate workspace for analyst-facing examination and analysis of the bank's customers, accounts, transactions and relationships using the canonical data already available in Sentinel.
+## 5. Implementation boundary
 
-Its individual pages are **not finalized yet**. They must be designed around analyst tasks and the project's actual data and capabilities. Do not simply duplicate Fraud Monitoring, AML Monitoring or their investigation case-management pages.
+This navigation consolidation is a frontend organization and read-only monitoring task. It does not authorize changes to fraud model logic, AML V3 rules, thresholds, synthetic data generation, event processing, or database schemas.
 
-## 4. Navigation behaviour
+The Monitoring Workspace currently consumes existing endpoints:
+- \`/health\`
+- \`/simulation/status\`
+- \`/analyst/overview\`
+- \`/data-lake/status\`
+- \`/data-lake/quality\`
+- \`/data-lake/recovery-policy\`
+- \`/fraud/summary\`
+- \`/aml/summary?rule_version=aml_rules_v3\`
 
-1. The sidebar displays workspace-level parent sections.
-2. A workspace can be expanded or collapsed.
-3. Expanding a workspace reveals only its owned pages.
-4. Selecting a page loads that page in the main content area.
-5. The selected page should have a clear active state.
-6. Navigation should preserve the existing application shell and avoid duplicate page implementations.
-7. Workspace and page labels should remain consistent across the sidebar, page headings and route structure.
+No new backend endpoint is claimed by this implementation.
 
-## 5. Migration from the current navigation
+## 6. Acceptance checks
 
-The current sidebar groups Data Lake, Fraud Monitoring, Investigation and AML Monitoring under a general Monitoring section. This is the current arrangement, not the target architecture.
-
-Proposed ownership changes:
-
-| Existing page/capability | Target workspace | Target page |
-|---|---|---|
-| Fraud Monitoring | Fraud | Fraud Monitoring |
-| Fraud Investigation / case management | Fraud | Fraud Investigations |
-| AML Monitoring | AML | AML Monitoring |
-| AML Investigation / case management | AML | AML Investigations |
-| Data Lake monitoring | System Monitoring | Data Lake Monitoring |
-
-The generic **Investigation** page must be separated by domain ownership into Fraud Investigations and AML Investigations. Reuse existing implementations where possible; do not create duplicate copies of the same functionality.
-
-## 6. Implementation constraints and acceptance criteria
-
-- [ ] Finalize the Analyst Workspace page list before implementation.
-- [ ] Finalize System Monitoring page scope and distinguish implemented metrics from planned instrumentation.
-- [ ] Implement the sidebar hierarchy with workspaces as parent sections and pages as children.
-- [ ] Move existing pages to their target workspaces without duplicating functionality.
-- [ ] Verify each child page opens the correct content.
-- [ ] Verify active-page indication and workspace expand/collapse behaviour.
-- [ ] Verify existing Fraud and AML monitoring/investigation workflows still work after navigation changes.
-- [ ] Verify Data Lake access under System Monitoring.
-- [ ] Run frontend lint and production build; report actual results.
-- [ ] Test navigation in the running application.
-
-## 7. Important scope boundary
-
-This is a navigation and information-architecture requirement. It does not authorize changes to fraud model logic, AML V3 rules, data generation, event processing or database behaviour. Those components should remain unchanged unless a separate requirement explicitly calls for changes.
+- [x] Monitoring is a top-level workspace with four focused child pages.
+- [x] Existing Data Lake monitoring is consolidated into Data & Model Monitoring.
+- [x] Fraud, AML and Analyst remain separate domain workspaces.
+- [x] Monitoring pages distinguish measured, unavailable and uninstrumented values.
+- [ ] Run frontend lint.
+- [ ] Run production build.
+- [ ] Verify all four Monitoring pages in the browser.
+- [ ] Verify existing Fraud, AML and Analyst navigation and workflows after consolidation.
