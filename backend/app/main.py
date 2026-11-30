@@ -35,6 +35,10 @@ from app.services.aml_investigations import (
 from app.services.live_banking_engine import LiveBankingEngine
 from app.services.data_lake_operations import inspect_data_lake
 from app.services.data_lake_reconciliation import run_data_lake_reconciliation
+from app.services.analyst_workspace import (
+    get_analyst_overview, get_customer, get_account, get_transaction,
+    list_customers, list_accounts, list_transactions,
+)
 
 app = FastAPI(
     title="Sentinel Banking Intelligence API",
@@ -376,6 +380,132 @@ def update_aml_investigation_route(
             if result is None:
                 raise HTTPException(status_code=404, detail="AML investigation not found")
             return result
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/overview", tags=["Analyst Workspace"])
+def analyst_overview() -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return get_analyst_overview(session)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read analyst overview: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/customers", tags=["Analyst Workspace"])
+def analyst_customer_list(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return list_customers(session, limit=limit, offset=offset, search=search)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read customers: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/customers/{customer_id}", tags=["Analyst Workspace"])
+def analyst_customer_detail(customer_id: str) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            result = get_customer(session, customer_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Customer not found")
+            return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read customer: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/accounts", tags=["Analyst Workspace"])
+def analyst_account_list(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
+    status: str | None = Query(default=None, min_length=1, max_length=20),
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return list_accounts(session, limit=limit, offset=offset, search=search, status=status)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read accounts: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/accounts/{account_id}", tags=["Analyst Workspace"])
+def analyst_account_detail(
+    account_id: str,
+    transaction_limit: int = Query(default=25, ge=1, le=100),
+    transaction_offset: int = Query(default=0, ge=0),
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            result = get_account(
+                session, account_id, transaction_limit=transaction_limit,
+                transaction_offset=transaction_offset,
+            )
+            if result is None:
+                raise HTTPException(status_code=404, detail="Account not found")
+            return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read account: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/transactions", tags=["Analyst Workspace"])
+def analyst_transaction_list(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
+    status: str | None = Query(default=None, min_length=1, max_length=20),
+    channel: str | None = Query(default=None, min_length=1, max_length=20),
+    transaction_type: str | None = Query(default=None, min_length=1, max_length=32),
+    currency: str | None = Query(default=None, min_length=1, max_length=3),
+) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            return list_transactions(
+                session, limit=limit, offset=offset, search=search, status=status,
+                channel=channel, transaction_type=transaction_type, currency=currency,
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read transactions: {exc}") from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/analyst/transactions/{transaction_id}", tags=["Analyst Workspace"])
+def analyst_transaction_detail(transaction_id: str) -> dict[str, object]:
+    engine = create_db_engine()
+    try:
+        with create_session_factory(engine)() as session:
+            result = get_transaction(session, transaction_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Transaction not found")
+            return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to read transaction: {exc}") from exc
     finally:
         engine.dispose()
 
