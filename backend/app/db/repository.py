@@ -137,11 +137,16 @@ def persist_live_transfer(
     amount,
     timestamp,
     channel: str,
+    is_fraud: bool = False,
+    is_aml_suspicious: bool = False,
+    fraud_scenario: str | None = None,
+    aml_typology: str | None = None,
 ) -> None:
-    """Atomically update balances and insert the ledger row plus its outbox event.
+    """Atomically update balances and insert ledger row plus an outbox event.
 
-    The caller owns the database transaction and must commit or roll it back.
-    PostgreSQL row locks serialize concurrent updates to the same accounts.
+    Ground-truth labels are stored only in the canonical database row. They are
+    intentionally omitted from the Kafka payload so inference consumers cannot
+    accidentally use labels as model features.
     """
     if sender_account_id == receiver_account_id:
         raise ValueError("sender and receiver must be different accounts")
@@ -207,10 +212,10 @@ def persist_live_transfer(
             sender_balance_after=sender.balance,
             receiver_balance_before=receiver_before,
             receiver_balance_after=receiver.balance,
-            is_fraud=False,
-            is_aml_suspicious=False,
-            fraud_scenario=None,
-            aml_typology=None,
+            is_fraud=is_fraud,
+            is_aml_suspicious=is_aml_suspicious,
+            fraud_scenario=fraud_scenario,
+            aml_typology=aml_typology,
         )
     )
     session.add(
