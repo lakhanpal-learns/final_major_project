@@ -151,3 +151,29 @@ footer{display:flex;justify-content:space-between;color:#9aa3b1;font-size:10px;p
 .investigation-history blockquote{margin:7px 0 0;background:#f7f8fb;border-radius:6px;padding:9px 11px;color:#59667c;font-size:10px;white-space:pre-wrap}
 @media(max-width:1100px){.investigation-form{grid-template-columns:1fr 1fr}.investigation-form button{justify-self:start}.investigation-update-form{grid-template-columns:1fr 1fr}.investigation-update-form button{justify-self:start}}
 @media(max-width:700px){.investigation-form,.investigation-update-form{grid-template-columns:1fr}.investigation-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.investigation-list-panel .panel-heading{align-items:flex-start;gap:10px;flex-direction:column}}
+
+
+/* AML monitoring workspace */
+.aml-overview-panel,.aml-list-panel,.aml-detail-panel{margin-bottom:16px}
+.aml-overview-panel .panel-heading select,.aml-filter-group select{border:1px solid #dce2eb;border-radius:8px;background:#fff;padding:8px 10px;color:#33415a;font:11px 'DM Sans',sans-serif}
+.aml-typology-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+.aml-typology-item{min-width:0;background:#f7f8fb;border:1px solid #edf0f5;border-radius:8px;padding:12px}
+.aml-typology-item>span{display:block;color:#7c8799;font-size:9px;min-height:24px}
+.aml-typology-item>strong{display:block;font:700 20px Manrope,sans-serif;color:#344158;margin:6px 0 9px}
+.aml-typology-item>i{display:block;height:4px;border-radius:5px;background:#e7ebf2;overflow:hidden}
+.aml-typology-item>i>b{display:block;height:100%;background:#6579d9;border-radius:5px}
+.aml-filter-group{display:flex;gap:8px}
+.aml-filter-group select{min-width:135px}
+.aml-table{min-width:990px}
+.aml-table td{vertical-align:middle}
+.aml-severity{display:inline-block;padding:5px 7px;border-radius:5px;font:500 8px 'DM Mono',monospace}
+.severity-high,.severity-critical{background:#fff0f0;color:#bf4650}
+.severity-medium{background:#fff6e5;color:#9b7025}
+.severity-low{background:#e8f7f1;color:#16845f}
+.aml-transaction-id{font:600 10px 'DM Mono',monospace;color:#46536a}
+.aml-detail-panel .detail-summary strong{font-size:10px}
+.aml-evidence{border-top:1px solid var(--line);margin-top:16px;padding-top:15px}
+.aml-evidence h3{font:700 12px Manrope,sans-serif;margin-bottom:10px}
+.aml-evidence pre{max-height:320px;overflow:auto;margin:0;padding:13px;background:#f7f8fb;border:1px solid #edf0f5;border-radius:8px;color:#46536a;font:10px/1.6 'DM Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1100px){.aml-typology-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.aml-typology-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.aml-filter-group{width:100%}.aml-filter-group select{min-width:0;flex:1}.aml-overview-panel .panel-heading{align-items:flex-start;gap:10px;flex-direction:column}}
