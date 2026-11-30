@@ -96,8 +96,9 @@ export default function FraudWorkspace({ activePage }: { activePage: FraudPage }
   }, [filter, page, search]);
 
   useEffect(() => {
+    if (activePage === "investigations") return;
     void refresh();
-  }, [refresh]);
+  }, [activePage, refresh]);
 
   const openDetail = async (prediction: Prediction) => {
     setSelected(prediction);
@@ -127,12 +128,14 @@ export default function FraudWorkspace({ activePage }: { activePage: FraudPage }
 
   return (
     <>
+      {activePage !== "investigations" && <>
       <div className="page-heading">
         <div><div className="eyebrow">FRAUD WORKSPACE</div><h1>{activePage === "overview" ? "Fraud overview" : "Fraud monitoring"}</h1><p>{activePage === "overview" ? "A consolidated view of persisted fraud-model decisions." : "Review individual model predictions and inspect canonical transaction context."}</p></div>
-        {activePage !== "investigations" && <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>}
+        <div className="fraud-heading-actions"><span className="environment">DATABASE · LIVE API</span><button className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button></div>
       </div>
 
       {error && <div className="error-banner"><strong>Fraud API request failed.</strong> {error}</div>}
+      </>}
 
       {activePage === "overview" && <>
       <div className="fraud-stat-grid">
