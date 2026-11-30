@@ -148,6 +148,20 @@ class InvestigationUpdateRequest(BaseModel):
     note: str | None = Field(default=None, max_length=4000)
 
 
+class AMLInvestigationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_id: str = Field(min_length=1, max_length=36)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=4000)
+
+
+class AMLInvestigationUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: str | None = Field(default=None, pattern="^(OPEN|UNDER_REVIEW|CLOSED)$")
+    assigned_to: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=4000)
+
+
 @app.post("/fraud/investigations", status_code=201, tags=["Fraud Investigation"])
 def open_fraud_investigation(payload: InvestigationCreateRequest) -> dict[str, object]:
     engine = create_db_engine()
@@ -278,6 +292,84 @@ def aml_finding_detail(finding_id: str) -> dict[str, object]:
         raise HTTPException(
             status_code=503, detail=f"Unable to read AML finding: {exc}"
         ) from exc
+    finally:
+        engine.dispose()
+
+
+@app.post("/aml/investigations", status_code=201, tags=["AML Investigation"])
+def open_aml_investigation(payload: AMLInvestigationCreateRequest) -> dict[str, object]:
+    """Open one case for an existing AML finding without modifying the finding."""
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            try:
+                return create_aml_investigation(
+                    session, finding_id=payload.finding_id,
+                    assigned_to=payload.assigned_to, note=payload.note,
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except FileExistsError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        engine.dispose()
+
+
+@app.get("/aml/investigations", tags=["AML Investigation"])
+def aml_investigation_list(
+    status: str | None = Query(default=None, pattern="^(OPEN|UNDER_REVIEW|CLOSED)$"),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, object]:
+    """List AML investigation cases with status filtering and pagination."""
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            return list_aml_investigations(
+                session, status=status, limit=limit, offset=offset
+            )
+    finally:
+        engine.dispose()
+
+
+@app.get("/aml/investigations/{investigation_id}", tags=["AML Investigation"])
+def aml_investigation_detail(investigation_id: str) -> dict[str, object]:
+    """Return a case, its source finding, and append-only history."""
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            result = get_aml_investigation(session, investigation_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="AML investigation not found")
+            return result
+    finally:
+        engine.dispose()
+
+
+@app.patch("/aml/investigations/{investigation_id}", tags=["AML Investigation"])
+def update_aml_investigation_route(
+    investigation_id: str, payload: AMLInvestigationUpdateRequest
+) -> dict[str, object]:
+    """Update case workflow fields and append an immutable history entry."""
+    engine = create_db_engine()
+    try:
+        create_schema(engine)
+        with create_session_factory(engine)() as session:
+            try:
+                result = update_aml_investigation(
+                    session, investigation_id=investigation_id, status=payload.status,
+                    assigned_to=payload.assigned_to,
+                    update_assignee="assigned_to" in payload.model_fields_set,
+                    note=payload.note,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            if result is None:
+                raise HTTPException(status_code=404, detail="AML investigation not found")
+            return result
     finally:
         engine.dispose()
 
