@@ -68,3 +68,43 @@ def test_engine_start_pause_resume_stop(session_factory):
     assert engine.status()["state"] == "running"
     result = engine.stop()
     assert result["state"] == "stopped"
+
+
+def test_live_generator_injects_two_fraud_transfers_per_2000_window(session_factory):
+    engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=21)
+    engine._generated = 999
+
+    transaction_id = engine.generate_one()
+
+    with session_factory() as session:
+        transaction = session.get(TransactionRow, transaction_id)
+        assert transaction is not None
+        assert transaction.is_fraud is True
+        assert transaction.is_aml_suspicious is False
+        assert transaction.fraud_scenario == "CONTROLLED_HIGH_VALUE_TRANSFER"
+        assert transaction.aml_typology is None
+    assert engine.status()["generated_fraud_transactions"] == 1
+    assert engine.status()["generated_transactions"] == 1000
+
+
+def test_live_generator_injects_one_four_edge_aml_fan_in_per_3000(session_factory):
+    engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=22)
+    engine._generated = 2995
+
+    transaction_ids = [engine.generate_one() for _ in range(4)]
+
+    with session_factory() as session:
+        rows = [session.get(TransactionRow, item) for item in transaction_ids]
+        assert all(row is not None for row in rows)
+        assert all(row.is_aml_suspicious is True for row in rows)
+        assert all(row.aml_typology == "FAN_IN" for row in rows)
+        assert all(row.is_fraud is False for row in rows)
+        assert len({row.sender_account_id for row in rows}) == 4
+        assert len({row.receiver_account_id for row in rows}) == 1
+        assert all(Decimal("25000") <= row.amount <= Decimal("35000") for row in rows)
+        assert sum((row.amount for row in rows), Decimal("0")) >= Decimal("100000")
+        assert all(row.receiver_account_id not in {item.sender_account_id for item in rows}
+                   for row in rows)
+    assert engine.status()["generated_aml_transactions"] == 4
+    assert engine.status()["generated_aml_scenarios"] == 1
+    assert engine.status()["generated_transactions"] == 2999
