@@ -66,6 +66,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [cases, setCases] = useState<CasePage | null>(null);
+  const [allCases, setAllCases] = useState<AMLCase[]>([]);
   const [candidateFindings, setCandidateFindings] = useState<Finding[]>([]);
   const [openFindingId, setOpenFindingId] = useState("");
   const [openCaseAssignee, setOpenCaseAssignee] = useState("");
@@ -108,11 +109,12 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
     const query = new URLSearchParams({ limit: "50", offset: "0" });
     if (caseStatusFilter !== "ALL") query.set("status", caseStatusFilter);
     try {
-      const [casePage, findingPage] = await Promise.all([
+      const [casePage, allCasePage, findingPage] = await Promise.all([
         getJson<CasePage>("/aml/investigations?" + query.toString()),
+        getJson<CasePage>("/aml/investigations?limit=100&offset=0"),
         getJson<FindingPage>("/aml/findings?" + new URLSearchParams({ rule_version: ruleVersion, limit: "100", offset: "0" }).toString())
       ]);
-      setCases(casePage); setCandidateFindings(findingPage.items);
+      setCases(casePage); setAllCases(allCasePage.items); setCandidateFindings(findingPage.items);
       setOpenFindingId((current) => current || findingPage.items[0]?.finding_id || "");
     } catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
   }, [caseStatusFilter, ruleVersion]);
@@ -232,18 +234,18 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
     <div className="fraud-stat-grid investigation-stats">
       <article className="fraud-stat-card"><span>All investigations</span><strong>{cases?.total.toLocaleString() ?? "—"}</strong><small>{caseStatusFilter === "ALL" ? "Current result count" : "Matching selected status"}</small></article>
       <article className="fraud-stat-card"><span>AML finding candidates</span><strong>{candidateFindings.length.toLocaleString()}</strong><small>First 100 findings for {ruleVersion}</small></article>
-      <article className="fraud-stat-card"><span>Available to open</span><strong>{candidateFindings.filter((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)).length.toLocaleString()}</strong><small>Loaded findings without a listed investigation</small></article>
+      <article className="fraud-stat-card"><span>Available to open</span><strong>{candidateFindings.filter((finding) => !allCases.some((item) => item.finding_id === finding.finding_id)).length.toLocaleString()}</strong><small>Loaded findings without a listed investigation</small></article>
       <article className="fraud-stat-card"><span>Selected case</span><strong>{activeCase ? label(activeCase.status) : "—"}</strong><small>{activeCase?.finding_id || "No case selected"}</small></article>
     </div>
     <section className="panel investigation-open-panel">
       <div className="panel-heading"><div><h2>Open an investigation</h2><p>Select an existing AML finding as the source for this case.</p></div><span className="tag tag-muted">FINDING ≠ CONFIRMED MONEY LAUNDERING</span></div>
       <div className="investigation-form">
-        <label>AML finding<select value={openFindingId} onChange={(event) => setOpenFindingId(event.target.value)}><option value="">Select an AML finding</option>{candidateFindings.filter((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)).map((finding) => <option key={finding.finding_id} value={finding.finding_id}>{finding.finding_id.slice(0, 12)}… · {label(finding.typology)} · {finding.severity} · {amount(finding.transaction.amount, finding.transaction.currency)}</option>)}</select></label>
+        <label>AML finding<select value={openFindingId} onChange={(event) => setOpenFindingId(event.target.value)}><option value="">Select an AML finding</option>{candidateFindings.filter((finding) => !allCases.some((item) => item.finding_id === finding.finding_id)).map((finding) => <option key={finding.finding_id} value={finding.finding_id}>{finding.finding_id.slice(0, 12)}… · {label(finding.typology)} · {finding.severity} · {amount(finding.transaction.amount, finding.transaction.currency)}</option>)}</select></label>
         <label>Assign to (optional)<input value={openCaseAssignee} onChange={(event) => setOpenCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label>
         <label>Opening note (optional)<input value={openCaseNote} onChange={(event) => setOpenCaseNote(event.target.value)} maxLength={4000} placeholder="Initial investigation context" /></label>
-        <button className="primary-button" disabled={caseBusy || !openFindingId || candidateFindings.every((finding) => finding.finding_id !== openFindingId) || cases?.items.some((item) => item.finding_id === openFindingId)} onClick={() => void openCase(openFindingId, true)}>{caseBusy ? "Opening…" : "Open investigation"}</button>
+        <button className="primary-button" disabled={caseBusy || !openFindingId || candidateFindings.every((finding) => finding.finding_id !== openFindingId) || allCases.some((item) => item.finding_id === openFindingId)} onClick={() => void openCase(openFindingId, true)}>{caseBusy ? "Opening…" : "Open investigation"}</button>
       </div>
-      {!candidateFindings.some((finding) => !cases?.items.some((item) => item.finding_id === finding.finding_id)) && <p className="form-hint">No unopened AML findings in the first 100 candidates. This selector is a convenience list, not a complete search.</p>}
+      {!candidateFindings.some((finding) => !allCases.some((item) => item.finding_id === finding.finding_id)) && <p className="form-hint">No unopened AML findings in the first 100 candidates. This selector is a convenience list, not a complete search.</p>}
     </section>
     <section className="panel aml-case-panel">
       <div className="panel-heading"><div><h2>Investigation cases</h2><p>{cases ? cases.total.toLocaleString() + " cases in this view" : "Loading case records"}</p></div><select aria-label="Filter investigation cases" value={caseStatusFilter} onChange={(event) => setCaseStatusFilter(event.target.value)}><option value="ALL">All statuses</option><option value="OPEN">Open</option><option value="UNDER_REVIEW">Under review</option><option value="CLOSED">Closed</option></select></div>
