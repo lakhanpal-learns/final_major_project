@@ -13,11 +13,11 @@ from app.db.tables import (
 )
 
 
-def _seeded_client(monkeypatch):
+def _seeded_client(monkeypatch, tmp_path):
+    database_path = tmp_path / "fraud_monitoring_test.db"
     engine = create_engine(
-        "sqlite://",
+        f"sqlite:///{database_path}",
         connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -40,8 +40,8 @@ def _seeded_client(monkeypatch):
     return TestClient(main.app), engine
 
 
-def test_fraud_summary_uses_persisted_prediction_counts(monkeypatch):
-    client, engine = _seeded_client(monkeypatch)
+def test_fraud_summary_uses_persisted_prediction_counts(monkeypatch, tmp_path):
+    client, engine = _seeded_client(monkeypatch, tmp_path)
     try:
         response = client.get("/fraud/summary")
         assert response.status_code == 200
@@ -55,8 +55,8 @@ def test_fraud_summary_uses_persisted_prediction_counts(monkeypatch):
         engine.dispose()
 
 
-def test_fraud_prediction_list_filters_and_joins_canonical_accounts(monkeypatch):
-    client, engine = _seeded_client(monkeypatch)
+def test_fraud_prediction_list_filters_and_joins_canonical_accounts(monkeypatch, tmp_path):
+    client, engine = _seeded_client(monkeypatch, tmp_path)
     try:
         response = client.get("/fraud/predictions?predicted_is_fraud=true&min_probability=0.8&search=Asha")
         assert response.status_code == 200
@@ -68,8 +68,8 @@ def test_fraud_prediction_list_filters_and_joins_canonical_accounts(monkeypatch)
         engine.dispose()
 
 
-def test_fraud_prediction_detail_returns_404_for_unknown_transaction(monkeypatch):
-    client, engine = _seeded_client(monkeypatch)
+def test_fraud_prediction_detail_returns_404_for_unknown_transaction(monkeypatch, tmp_path):
+    client, engine = _seeded_client(monkeypatch, tmp_path)
     try:
         response = client.get("/fraud/predictions/UNKNOWN")
         assert response.status_code == 404
@@ -83,8 +83,8 @@ def test_fraud_prediction_filters_reject_invalid_ranges():
     assert client.get("/fraud/predictions?since=2026-11-30T00:00:00Z&until=2026-11-29T00:00:00Z").status_code == 422
 
 
-def test_fraud_monitoring_hides_transactions_with_active_investigations(monkeypatch):
-    client, engine = _seeded_client(monkeypatch)
+def test_fraud_monitoring_hides_transactions_with_active_investigations(monkeypatch, tmp_path):
+    client, engine = _seeded_client(monkeypatch, tmp_path)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     try:
         with factory() as session:
