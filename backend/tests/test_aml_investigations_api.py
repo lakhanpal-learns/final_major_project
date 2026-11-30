@@ -4,7 +4,6 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.db.database import Base
@@ -14,9 +13,10 @@ from app.db.tables import (
 )
 
 
-def _client(monkeypatch):
+def _client(monkeypatch, tmp_path):
+    # File-backed SQLite preserves data when API requests dispose their engines.
     engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool,
+        f"sqlite:///{(tmp_path / 'aml_investigations.db').as_posix()}"
     )
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -68,8 +68,8 @@ def _client(monkeypatch):
     return TestClient(main.app), engine
 
 
-def test_create_aml_investigation_and_record_opening_history(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_create_aml_investigation_and_record_opening_history(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         response = client.post("/aml/investigations", json={
             "finding_id": "F1", "assigned_to": "analyst-1",
@@ -86,8 +86,8 @@ def test_create_aml_investigation_and_record_opening_history(monkeypatch):
         engine.dispose()
 
 
-def test_unknown_finding_returns_404_and_duplicate_case_returns_409(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_unknown_finding_returns_404_and_duplicate_case_returns_409(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         assert client.post(
             "/aml/investigations", json={"finding_id": "UNKNOWN"}
@@ -103,8 +103,8 @@ def test_unknown_finding_returns_404_and_duplicate_case_returns_409(monkeypatch)
         engine.dispose()
 
 
-def test_update_case_appends_history_and_does_not_modify_source_finding(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_update_case_appends_history_and_does_not_modify_source_finding(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post(
             "/aml/investigations", json={"finding_id": "F1"}
@@ -132,8 +132,8 @@ def test_update_case_appends_history_and_does_not_modify_source_finding(monkeypa
         engine.dispose()
 
 
-def test_closed_case_cannot_be_reopened(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_closed_case_cannot_be_reopened(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post(
             "/aml/investigations", json={"finding_id": "F1"}
@@ -152,8 +152,8 @@ def test_closed_case_cannot_be_reopened(monkeypatch):
         engine.dispose()
 
 
-def test_list_filter_pagination_detail_and_unknown_case(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_list_filter_pagination_detail_and_unknown_case(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         first = client.post(
             "/aml/investigations", json={"finding_id": "F1"}
@@ -172,8 +172,8 @@ def test_list_filter_pagination_detail_and_unknown_case(monkeypatch):
         engine.dispose()
 
 
-def test_empty_update_is_rejected(monkeypatch):
-    client, engine = _client(monkeypatch)
+def test_empty_update_is_rejected(monkeypatch, tmp_path):
+    client, engine = _client(monkeypatch, tmp_path)
     try:
         opened = client.post(
             "/aml/investigations", json={"finding_id": "F1"}
