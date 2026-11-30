@@ -146,7 +146,7 @@ export default function DashboardPage() {
         </header>
 
         <div className="content">
-          {workspace === "analyst" ? <AnalystWorkspace activePage={analystPage} onPageChange={setAnalystPage} /> : workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
+          {workspace === "analyst" ? <AnalystWorkspace activePage={analystPage} /> : workspace === "fraud" ? <FraudWorkspace /> : workspace === "investigations" ? <InvestigationWorkspace /> : workspace === "aml" ? <AMLWorkspace /> : <>
           <div className="page-heading">
             <div><div className="eyebrow">PLATFORM OPERATIONS</div><h1>Data lake overview</h1><p>Monitor storage layers, source coverage and data quality reconciliation.</p></div>
             <div className="updated">Last checked <strong>{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</strong></div>
