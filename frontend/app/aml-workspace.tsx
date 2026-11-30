@@ -52,7 +52,7 @@ function amount(value: string, currency: string) {
 
 export type AMLPage = "overview" | "monitoring" | "investigations";
 
-export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
+export default function AMLWorkspace({ activePage, onOpenInvestigation, initialCaseId }: { activePage: AMLPage; onOpenInvestigation: (investigationId: string) => void; initialCaseId?: string | null }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [result, setResult] = useState<FindingPage | null>(null);
   const [selected, setSelected] = useState<Finding | null>(null);
@@ -131,7 +131,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
         note: (fromQueue ? openCaseNote : caseNote).trim() || null
       });
       setActiveCase(created); setCaseNote(""); setOpenCaseNote(""); setOpenCaseAssignee("");
-      await refreshCases(); setCaseStatusFilter("ALL");
+      onOpenInvestigation(created.investigation_id);
     } catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setCaseBusy(false); }
   };
@@ -149,6 +149,14 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
     try { setActiveCase(await getJson<AMLCase>("/aml/investigations/" + encodeURIComponent(item.investigation_id))); }
     catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
   };
+  useEffect(() => {
+    if (activePage !== "investigations" || !initialCaseId) return;
+    let cancelled = false;
+    void getJson<AMLCase>("/aml/investigations/" + encodeURIComponent(initialCaseId)).then((item) => {
+      if (!cancelled) { setActiveCase(item); setCaseAssignee(item.assigned_to || ""); }
+    }).catch((reason) => { if (!cancelled) setCaseError(reason instanceof Error ? reason.message : String(reason)); });
+    return () => { cancelled = true; };
+  }, [activePage, initialCaseId]);
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setPage(0); setSearch(searchInput.trim());
@@ -219,7 +227,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
           <div><h3>Related accounts</h3>{selected.related_account_ids.length ? selected.related_account_ids.map((id) => <p key={id}><span>Account</span><strong>{id}</strong></p>) : <p><span>Related accounts</span><strong>None supplied</strong></p>}<p><span>Event ID</span><strong>{selected.event_id}</strong></p></div>
         </div>
         <div className="aml-evidence"><h3>Rule evidence</h3><pre>{JSON.stringify(selected.evidence, null, 2)}</pre></div>
-        <div className="aml-open-case"><label>Assign analyst (optional)<input value={caseAssignee} onChange={(event) => setCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label><label>Opening note (optional)<textarea value={caseNote} onChange={(event) => setCaseNote(event.target.value)} maxLength={4000} rows={2} placeholder="Initial investigation context…" /></label><button className="refresh-button" disabled={caseBusy} onClick={() => void openCase(selected.finding_id)}>Open investigation case</button></div>
+        {caseError && <div className="error-banner"><strong>Investigation action failed.</strong> {caseError}</div>}<div className="aml-open-case"><label>Assign analyst (optional)<input value={caseAssignee} onChange={(event) => setCaseAssignee(event.target.value)} maxLength={120} placeholder="Analyst name or label" /></label><label>Opening note (optional)<textarea value={caseNote} onChange={(event) => setCaseNote(event.target.value)} maxLength={4000} rows={2} placeholder="Initial investigation context…" /></label><button className="refresh-button" disabled={caseBusy} onClick={() => void openCase(selected.finding_id)}>Open investigation case</button></div>
 
       </>}
     </section>}
