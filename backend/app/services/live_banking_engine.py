@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_DOWN
 import random
 import threading
-import time
 import uuid
 
 from sqlalchemy import select
