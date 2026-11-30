@@ -37,7 +37,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 function pct(value: number | null | undefined) { return value == null ? "—" : (value * 100).toFixed(1) + "%"; }
 function dateText(value: string | null | undefined) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString(); }
 
-export default function InvestigationWorkspace() {
+export default function InvestigationWorkspace({ initialTransactionId }: { initialTransactionId?: string | null }) {
   const [items, setItems] = useState<Investigation[]>([]);
   const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState("ALL");
@@ -70,6 +70,14 @@ export default function InvestigationWorkspace() {
   }, [filter, page]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!initialTransactionId || loading) return;
+    const existing = items.find((item) => item.transaction_id === initialTransactionId);
+    if (existing) void selectCase(existing);
+    else if (flagged.some((item) => item.transaction_id === initialTransactionId)) setOpenTransaction(initialTransactionId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTransactionId, loading, items, flagged]);
 
   const selectCase = async (item: Investigation) => {
     setSelected(item); setAssignee(item.assigned_to || ""); setNote(""); setPredictionDetail(null); setError("");
