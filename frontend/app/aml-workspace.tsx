@@ -106,7 +106,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
     try { setCases(await getJson<CasePage>("/aml/investigations?" + query.toString())); }
     catch (reason) { setCaseError(reason instanceof Error ? reason.message : String(reason)); }
   }, [caseStatusFilter]);
-  useEffect(() => { if (activePage !== "investigations") return; void refreshCases(); }, [activePage, refreshCases]);
+  useEffect(() => { if (activePage === "monitoring") return; void refreshCases(); }, [activePage, refreshCases]);
 
   const openCase = async () => {
     if (!selected) return;
@@ -154,6 +154,7 @@ export default function AMLWorkspace({ activePage }: { activePage: AMLPage }) {
       <article className="fraud-stat-card"><span>High severity</span><strong className="fraud-number">{highCount.toLocaleString()}</strong><small>Priority review category</small></article>
       <article className="fraud-stat-card"><span>Medium severity</span><strong>{mediumCount.toLocaleString()}</strong><small>Rule-generated review category</small></article>
       <article className="fraud-stat-card"><span>Inbox / ledger coverage</span><strong>{coverage}</strong><small>{summary?.aml_inbox_event_count.toLocaleString() ?? "—"} inbox / {summary?.ledger_transaction_count.toLocaleString() ?? "—"} ledger</small></article>
+      <article className="fraud-stat-card"><span>Investigation cases</span><strong>{cases?.total.toLocaleString() ?? "—"}</strong><small>All case statuses in the current view</small></article>
     </div>
 
     <section className="panel aml-overview-panel">
