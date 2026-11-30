@@ -69,39 +69,54 @@ export default function MonitoringWorkspace({ activePage }: { activePage: Monito
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const requests = await Promise.allSettled([
-      getJson<Health>("/health"),
-      getJson<Simulation>("/simulation/status"),
-      getJson<LakeStatus>("/data-lake/status"),
-      getJson<Quality>("/data-lake/quality"),
-      getJson<Policy>("/data-lake/recovery-policy"),
-      getJson<AnalystOverview>("/analyst/overview"),
-      getJson<FraudSummary>("/fraud/summary"),
-      getJson<AMLSummary>("/aml/summary?rule_version=aml_rules_v3")
-    ]);
-    const names = ["API health", "Simulation worker", "Data lake status", "Data quality", "Recovery policy", "PostgreSQL read path", "Fraud summary", "AML summary"];
+    const jobs: { name: string; request: () => Promise<unknown>; save: (value: unknown) => void }[] = [];
+    if (activePage === "overview") {
+      jobs.push(
+        { name: "API health", request: () => getJson<Health>("/health"), save: (value) => setHealth(value as Health) },
+        { name: "Simulation worker", request: () => getJson<Simulation>("/simulation/status"), save: (value) => setSimulation(value as Simulation) },
+        { name: "Data lake status", request: () => getJson<LakeStatus>("/data-lake/status"), save: (value) => setLake(value as LakeStatus) },
+        { name: "Data quality", request: () => getJson<Quality>("/data-lake/quality"), save: (value) => setQuality(value as Quality) },
+        { name: "PostgreSQL read path", request: () => getJson<AnalystOverview>("/analyst/overview"), save: (value) => setAnalyst(value as AnalystOverview) },
+        { name: "Fraud summary", request: () => getJson<FraudSummary>("/fraud/summary"), save: (value) => setFraud(value as FraudSummary) },
+        { name: "AML summary", request: () => getJson<AMLSummary>("/aml/summary?rule_version=aml_rules_v3"), save: (value) => setAml(value as AMLSummary) }
+      );
+    } else if (activePage === "pipeline") {
+      jobs.push(
+        { name: "Simulation worker", request: () => getJson<Simulation>("/simulation/status"), save: (value) => setSimulation(value as Simulation) },
+        { name: "Data lake status", request: () => getJson<LakeStatus>("/data-lake/status"), save: (value) => setLake(value as LakeStatus) },
+        { name: "PostgreSQL read path", request: () => getJson<AnalystOverview>("/analyst/overview"), save: (value) => setAnalyst(value as AnalystOverview) },
+        { name: "Fraud summary", request: () => getJson<FraudSummary>("/fraud/summary"), save: (value) => setFraud(value as FraudSummary) },
+        { name: "AML summary", request: () => getJson<AMLSummary>("/aml/summary?rule_version=aml_rules_v3"), save: (value) => setAml(value as AMLSummary) }
+      );
+    } else if (activePage === "infrastructure") {
+      jobs.push(
+        { name: "API health", request: () => getJson<Health>("/health"), save: (value) => setHealth(value as Health) },
+        { name: "Simulation worker", request: () => getJson<Simulation>("/simulation/status"), save: (value) => setSimulation(value as Simulation) },
+        { name: "Data lake status", request: () => getJson<LakeStatus>("/data-lake/status"), save: (value) => setLake(value as LakeStatus) },
+        { name: "PostgreSQL read path", request: () => getJson<AnalystOverview>("/analyst/overview"), save: (value) => setAnalyst(value as AnalystOverview) }
+      );
+    } else {
+      jobs.push(
+        { name: "Data lake status", request: () => getJson<LakeStatus>("/data-lake/status"), save: (value) => setLake(value as LakeStatus) },
+        { name: "Data quality", request: () => getJson<Quality>("/data-lake/quality"), save: (value) => setQuality(value as Quality) },
+        { name: "Recovery policy", request: () => getJson<Policy>("/data-lake/recovery-policy"), save: (value) => setPolicy(value as Policy) },
+        { name: "Fraud summary", request: () => getJson<FraudSummary>("/fraud/summary"), save: (value) => setFraud(value as FraudSummary) },
+        { name: "AML summary", request: () => getJson<AMLSummary>("/aml/summary?rule_version=aml_rules_v3"), save: (value) => setAml(value as AMLSummary) }
+      );
+    }
+    const results = await Promise.allSettled(jobs.map((job) => job.request()));
     const nextErrors: Record<string, string> = {};
-    requests.forEach((result, index) => {
-      if (result.status === "rejected") {
-        nextErrors[names[index]] = result.reason instanceof Error ? result.reason.message : String(result.reason);
-        return;
-      }
-      switch (index) {
-        case 0: setHealth(result.value as Health); break;
-        case 1: setSimulation(result.value as Simulation); break;
-        case 2: setLake(result.value as LakeStatus); break;
-        case 3: setQuality(result.value as Quality); break;
-        case 4: setPolicy(result.value as Policy); break;
-        case 5: setAnalyst(result.value as AnalystOverview); break;
-        case 6: setFraud(result.value as FraudSummary); break;
-        case 7: setAml(result.value as AMLSummary); break;
-        default: break;
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        jobs[index].save(result.value);
+      } else {
+        nextErrors[jobs[index].name] = result.reason instanceof Error ? result.reason.message : String(result.reason);
       }
     });
     setErrors(nextErrors);
     setUpdatedAt(new Date().toISOString());
     setLoading(false);
-  }, []);
+  }, [activePage]);
 
   useEffect(() => {
     void refresh();
@@ -151,6 +166,7 @@ export default function MonitoringWorkspace({ activePage }: { activePage: Monito
         <Metric title="Kafka broker" value={lake?.kafka?.broker_connectivity || "NOT MEASURED"} detail="Broker connectivity is not actively probed by this API" state="neutral" />
         <Metric title="Consumer lag" value={lake?.kafka?.consumer_group_lag || "NOT MEASURED"} detail="No live consumer-lag measurement is exposed" state="neutral" />
         <Metric title="Data lake" value={lake?.status || "UNAVAILABLE"} detail={totalRows.toLocaleString() + " rows across reported layers"} state={lake?.status === "HEALTHY" ? "good" : "neutral"} />
+        <Metric title="Data quality" value={quality?.status || "UNAVAILABLE"} detail={checks.length ? passedChecks + " / " + checks.length + " checks passed" : "Cross-layer reconciliation status"} state={quality?.status === "PASS" ? "good" : "neutral"} />
         <Metric title="Fraud predictions" value={fraud ? (fraud.prediction_count ?? 0).toLocaleString() : "UNAVAILABLE"} detail={fraud?.latest_model_version || "Persisted model output summary"} />
         <Metric title="AML V3 findings" value={aml ? (aml.finding_count ?? 0).toLocaleString() : "UNAVAILABLE"} detail="Synthetic rule-based review leads; not confirmed laundering" />
       </div>
