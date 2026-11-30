@@ -46,3 +46,12 @@ Monitoring (existing section; to be reorganized in a later task)
 ## Verification status
 
 Code changes were committed to the default branch. Local lint, production build and browser workflow verification must be run from the project checkout before marking the UI as verified.
+
+
+## Active investigation queue rule
+
+- The Fraud Monitoring prediction list excludes transactions linked to an investigation in **OPEN** or **UNDER_REVIEW** status.
+- When an investigation is **CLOSED**, its prediction becomes eligible to appear in Monitoring again, subject to the selected filters and pagination.
+- This is enforced in the backend query before total-count calculation and pagination, so hidden cases do not create empty pages or misleading result totals.
+- The prediction record, investigation record and append-only history are not deleted or modified by this queue filter.
+- Regression coverage verifies OPEN and UNDER_REVIEW exclusion and CLOSED reappearance.
