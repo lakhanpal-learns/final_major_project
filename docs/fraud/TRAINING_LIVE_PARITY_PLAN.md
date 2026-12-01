@@ -163,3 +163,13 @@ The first implementation slice is committed on `feature/fraud-v3-live-parity`:
 - Added unit tests for quantiles, zero rates, numeric deltas, categorical distance, empty cohorts, and non-finite values.
 - **Next:** collect multiple representative live windows, export inference-safe feature rows from those windows, and compare against an offline cohort. Only then choose a sessionization strategy and tolerances. Session-based generation is a candidate, not an assumed solution.
 - Keep scenario-enriched training separate from the low-prevalence operational validation/test cohort. Enrichment must not be described as live-prevalence parity.
+
+
+### 11.3 Event-time-aligned diagnostic cohort
+
+- Added `align_records_to_event_times()` to assign generated offline records the sorted timestamps observed in a selected live cohort. It rejects count mismatches rather than silently dropping or duplicating events.
+- The parity runner now supports `--align-event-times-to-live`. In this mode it also prepends the exact live pre-window ledger history (up to the existing 30-day feature-history boundary) before building candidate features.
+- This makes the candidate and reference use the same global event-time schedule and the same pre-window history. It removes the invalid 30-day-versus-six-minute comparison and makes rolling-window context comparable.
+- **Important limitation:** generated account pairs, sender activity, values, channels, and fraud/AML scenario composition are still generated independently. Matching global timestamps does not prove per-account behavioural parity or that the live and offline generators are one shared event kernel.
+- The mode requires the offline generated row count to equal the number of completed live transactions in the requested window. It intentionally fails on mismatch.
+- Run focused tests locally before using the new mode. The GitHub commits have not been executed in the user's local environment.
