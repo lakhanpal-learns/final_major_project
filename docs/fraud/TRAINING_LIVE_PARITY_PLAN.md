@@ -1,99 +1,128 @@
-# Fraud Model Training–Live Data Parity Plan
+# Sentinel Fraud + AML Generator / Live Parity Plan
 
-**Status:** Investigation findings recorded; implementation not started  
-**Scope:** Fraud model training and live inference only  
-**Out of scope:** AML V3 rules and model; keep AML V3 frozen.
+**Status:** Approved implementation plan; implementation in progress  
+**Branch:** `feature/fraud-v3-live-parity`  
+**Scope:** Shared synthetic banking event generation, offline/live parity, fraud feature parity, and AML V3 rule validation.
 
-## 1. Observed problem
+## 1. Problem statement
 
-During the clean-reset live simulation test, 329 transactions were generated and 329 fraud predictions were persisted. The generator status reported zero injected fraud transactions and zero AML transactions.
+Sentinel currently has separate offline and live transaction-generation paths. They do not create equivalent event distributions:
 
-A read-only comparison of transaction labels and fraud predictions reported:
+- Offline generation includes six fraud behaviour families, five AML typologies, and legitimate fan-in/fan-out lookalikes.
+- Live generation currently injects only a narrow fraud pattern schedule and one four-edge FAN_IN AML motif.
+- Live and offline event-time density and timestamp semantics differ.
+- The latest controlled live sample generated 1,686 transactions in 359.45 seconds: approximately 4.69 TPS against a configured 10 TPS. The run ended by its six-minute timeout without an engine exception.
+- In that sample, only two live fraud-labelled transactions were injected; no live AML-labelled transactions were injected. The first AML slot was not reached.
 
-- Transactions: 329
-- Ground-truth normal: 329
-- Ground-truth fraud: 0
-- Predictions: 329
-- Predicted fraud: 47
-- False positives in this run: 47 / 329 = 14.29%
+These are measured simulator observations, not estimates of real-bank behaviour.
 
-This is a result from one synthetic run, not a production false-positive estimate.
+## 2. Correct system boundary
 
-## 2. Measured training/live distribution differences
+Fraud and AML consume the same canonical completed-transaction ledger but make decisions independently:
 
-The inspected training cohort was generated with 1,000 customers / 1,100 accounts and 20,000 normal transactions across approximately 30 days. The live reset registry used 100 customers / 110 accounts.
+- **Fraud:** supervised ML scoring. The model receives inference-safe transaction features. Backend policy applies the decision threshold.
+- **AML:** deterministic rule engine. AML V3 is not trained as an ML model. It evaluates ordered ledger history and produces typology findings.
+- **Shared source:** one synthetic event stream, account registry, transaction identity, amount, channel, status, and event-time contract.
+- **Ground truth:** fraud/AML labels and scenario metadata are retained only for offline evaluation and controlled testing. They must not be included in Kafka inference payloads, fraud model features, or AML rule decisions.
 
-Timestamp diagnostics supplied during the investigation:
+Do not describe AML as model training. Its parity work is scenario generation, event-history consistency, and rule validation.
 
-| Measurement | Offline training cohort | Live test |
-|---|---:|---:|
-| Transactions | 21,999 | 329 |
-| Time span | 29 days, 23:52:46 | 67.724 seconds |
-| Median inter-event gap | ~60 seconds | ~0.1888 seconds |
-| Aggregate event rate | ~0.00849 tx/sec | ~4.858 tx/sec |
+## 3. Frozen components
 
-The live aggregate event rate in this sample was approximately 572 times the offline cohort's aggregate rate. These are whole-cohort measurements; they do not prove events are evenly distributed across accounts.
+The following must remain unchanged during generator parity work:
 
-Feature distribution diagnostics also showed higher recent activity in the live normal cohort:
+- AML V3 rule logic and thresholds in `backend/app/services/aml_rules.py`.
+- Fraud V2 model artifact and its recorded metrics.
+- Existing backend-controlled fraud decision threshold unless a separately evaluated model release explicitly changes it.
 
-| Feature | Training normal mean | Live normal mean |
-|---|---:|---:|
-| sender_txn_count_5m | 0.110 | 1.632 |
-| sender_txn_count_15m | 0.120 | 1.632 |
-| sender_txn_count_1h | 0.161 | 1.632 |
-| sender_txn_count_24h | 0.756 | 1.632 |
-| sender_amount_sum_24h | ₹40,339 | ₹79,813 |
-| sender_unique_recipients_24h | 0.753 | 1.587 |
-| receiver_txn_count_24h | 0.739 | 1.511 |
+New fraud artifacts, if justified after validation, must be separately versioned (for example `fraud_random_forest_v3.joblib` and `fraud_model_metrics_v3.json`). Never overwrite V2 during experimentation.
 
-These differences are evidence of a train/serve distribution mismatch candidate. They do not establish which features caused each false positive.
+## 4. Target generation contract
 
-## 3. Existing model facts
+Create one small, deterministic scenario-generation contract shared by offline and live paths. Avoid a large framework or duplicated scenario logic.
 
-The current V2 Random Forest uses 20 inference features and a selected threshold of approximately 0.418549. Its reported test metrics came from a separate synthetic test split. Those metrics do not guarantee performance on the live simulator's event distribution.
+The contract must define:
 
-The offline dataset builder and online inference feature builder are separate implementations. Their calculations must be checked for parity rather than assumed equivalent.
+1. Canonical account profiles and allowed channels.
+2. Normal transaction behaviour and amount sampling.
+3. Legitimate hard-negative motifs, including three-edge fan-in/fan-out patterns that should remain below AML's four-counterparty trigger.
+4. Six fraud scenario families:
+   - HIGH_VALUE_BEHAVIORAL_DEVIATION
+   - RAPID_REPEATED_TRANSFERS
+   - UNUSUAL_TIME_CHANNEL_ACTIVITY
+   - MULTI_RECIPIENT_BURST
+   - LOW_VALUE_HIGH_VELOCITY
+   - REPEATED_BENEFICIARY_BURST
+5. Five AML scenario families:
+   - STRUCTURING
+   - FAN_IN
+   - FAN_OUT
+   - LAYERING
+   - CIRCULAR_TRANSFER
+6. Deterministic event ordering and timestamps, including strict prior-event semantics for rolling windows and AML path evaluation.
+7. Explicit separation between event specification and persistence. Live persistence must still enforce valid balances, completed status, canonical ledger writes, and outbox publication.
 
-## 4. Agreed engineering objective
+The generator must not force suspicious findings by weakening rules or selecting thresholds to hit an alert-rate target.
 
-Build training and evaluation data whose normal and suspicious transaction behaviour reflects the same configured synthetic bank and live simulation conditions. Avoid training on one event-density/account-population regime and evaluating live under a materially different regime.
+## 5. Scenario frequency policy
 
-The target architecture is a shared, tested contract for:
-- bank/customer/account configuration;
-- transaction and scenario generation;
-- event timestamps and event ordering;
-- feature names, types, windows, and prior-event semantics;
-- label handling (labels and scenario metadata must never enter model inputs).
+Use the current live schedule as a provisional simulator reference, not a claim about real-world prevalence:
 
-Training/export mode may retain ground-truth labels for supervised learning. Live inference must not expose those labels to the feature builder or model.
+- Fraud: two injected events per 2,000 successful generated transactions (0.1%).
+- AML: four-edge scenario group per 3,000 successful generated transactions (approximately 0.133% of events).
 
-## 5. Implementation plan
+Rotate AML scenario groups across all five typologies rather than emitting FAN_IN only. Keep the four-edge group structure only where it satisfies the relevant rule's evidence requirements. Validate each motif against AML V3 before treating it as covered.
 
-1. Inspect the offline generator, live generator, offline feature builder, online feature builder, and model-loading configuration.
-2. Document the current differences before changing code.
-3. Create shared reusable generation/feature logic where practical, avoiding two independently drifting implementations.
-4. Add parity tests that feed the same ordered event history into offline and online feature construction and compare all 20 feature values.
-5. Generate a new training cohort using the same account population, normal transaction behaviour, event-time density, and scenario definitions as the live simulator.
-6. Include diverse labelled fraud scenarios and difficult normal examples. Keep labels, scenario names, transaction identifiers, and AML metadata out of model features.
-7. Use separate chronological train, validation, and test partitions. Evaluate on an independent cohort generated under the intended live operating conditions.
-8. Report precision, recall, F1, PR-AUC, ROC-AUC, false-positive rate, confusion matrix, and alert volume at candidate thresholds. Assess probability calibration before describing model scores as calibrated probabilities.
-9. Keep V2 artifacts intact. Save any replacement as a separately versioned model and metrics file; switch only after measured evaluation and end-to-end verification.
-10. Keep the decision threshold backend-controlled and recorded with each prediction. Do not choose a numeric threshold or promise an alert rate without validation evidence.
+Offline supervised fraud training may be scenario-enriched to provide enough positive examples. Its validation/test cohort must be independent and generated under the intended live operating conditions; report the actual class prevalence. AML is rule-based, so use dedicated typology test fixtures for coverage and a separate low-prevalence mixed-stream evaluation for operational false-positive measurement.
 
-## 6. Acceptance criteria
+Do not force training prevalence to equal live injection frequency. Do not present scenario-enriched metrics as operational metrics.
 
-- Offline and online feature builders produce matching values for the same event history, including boundary timestamps and simultaneous events.
-- No target label or scenario metadata is used as a model input.
-- Training, validation, and test sets are isolated with documented generation parameters and seeds.
-- Evaluation reflects the intended live account population and event-time density.
-- Threshold selection is based on measured validation trade-offs; final metrics are reported on an untouched test cohort.
-- Existing V2 model and metrics remain available for rollback.
-- AML V3 remains unchanged.
+## 6. Event-time and throughput policy
 
-## 7. Important limitations
+Offline and live generation must share explicit event-time semantics. Before implementation, inspect persistence and feature-window assumptions and select a documented approach.
 
-Synthetic data can test software behaviour and controlled scenarios, but cannot establish real-bank fraud prevalence, real-world accuracy, or generalisation to actual banking customers. Matching the simulator reduces one source of mismatch; it does not prove the model is correct.
+Requirements:
+- Events in a multi-edge motif must be ordered and fall inside the AML rule windows.
+- Equal timestamps must not cause same-time events to become prior evidence.
+- Rolling feature windows must use the same boundary inclusivity and completed-transaction rules offline and live.
+- If simulated logical event time is used, label it as synthetic event time; do not describe it as wall-clock arrival time.
+- Measure achieved TPS independently from configured TPS. Fix the live worker's scheduling/commit overhead only if the measured bottleneck is confirmed; do not silently claim 10 TPS.
 
-## 8. Next session starting point
+## 7. Implementation sequence
 
-Start with source inspection and a written comparison of the two generators and two feature builders. Do not retrain or overwrite V2 until feature parity and the new evaluation design are verified.
+1. Inspect both generators, persistence, feature construction, AML consumer/rules, and existing tests.
+2. Record the concrete differences and preserve current public interfaces where practical.
+3. Extract shared deterministic scenario/event-specification helpers used by offline and live generation.
+4. Add all five AML typologies to live generation while keeping AML V3 rules frozen.
+5. Add matching legitimate hard-negative motifs to live normal traffic.
+6. Align event-time ordering and rolling-window semantics across offline/live paths.
+7. Preserve six fraud families and validate each live/offline scenario definition.
+8. Add tests for all 6 fraud families, all 5 AML typologies, hard negatives, event ordering, balance constraints, label isolation, and feature parity.
+9. Run the AML V3 engine against generated AML and hard-negative streams; verify expected typology findings and absence of unintended findings.
+10. Measure offline/live feature distributions and generator scenario frequencies. Explain any remaining differences.
+11. Fix throughput separately based on profiling/measurement.
+12. Only after parity evidence, generate a fresh fraud training cohort, train a separately versioned candidate, and evaluate it on independent chronological validation/test cohorts.
+13. Keep V2 available for rollback. Do not reset the user's local database until code and tests pass and the user approves the reset.
+
+## 8. Acceptance criteria
+
+| Area | Evidence required |
+|---|---|
+| Fraud scenario coverage | All six scenario families generated and covered by tests |
+| AML scenario coverage | All five AML typologies generated and detected by the unchanged AML V3 engine |
+| Normal hard negatives | Legitimate lookalikes generated without unintended AML findings |
+| Shared generation | Offline/live paths use the same scenario contract, not copied parallel logic |
+| Feature parity | Offline/live features match for controlled histories, including window boundaries and same-time events |
+| Event-time correctness | Motif order and rule/feature windows are deterministic and documented |
+| Label isolation | Labels and scenario metadata absent from inference events/features and AML decisions |
+| Regression | Full backend suite passes |
+| Operational measurements | Achieved TPS, scenario counts, alert counts, and false-positive counts are reported with sample size and time range |
+| Model release safety | V2 artifacts untouched; V3 candidate evaluated on independent test data before any switch |
+
+## 9. What this plan does not prove
+
+Passing synthetic tests proves only that the implementation behaves as specified on the tested synthetic cases. It does not establish real-bank fraud prevalence, real-world model accuracy, fairness, regulatory compliance, or production readiness. Generator parity reduces one source of train/serve mismatch; it does not guarantee model quality.
+
+## 10. Working rule
+
+Implement first, test second, measure third, retrain last. No unnecessary database resets or repeated manual SQL diagnostics before the code and automated tests are ready.
