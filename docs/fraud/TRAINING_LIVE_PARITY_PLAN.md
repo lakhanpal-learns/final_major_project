@@ -173,3 +173,11 @@ The first implementation slice is committed on `feature/fraud-v3-live-parity`:
 - **Important limitation:** generated account pairs, sender activity, values, channels, and fraud/AML scenario composition are still generated independently. Matching global timestamps does not prove per-account behavioural parity or that the live and offline generators are one shared event kernel.
 - The mode requires the offline generated row count to equal the number of completed live transactions in the requested window. It intentionally fails on mismatch.
 - Run focused tests locally before using the new mode. The GitHub commits have not been executed in the user's local environment.
+
+### 11.4 Per-account behaviour diagnostic
+
+- Added `backend/app/services/fraud_parity_behaviour.py` and integrated its output into `scripts.compare_fraud_parity`.
+- The report now compares sender and receiver transaction counts per active account (mean, p50, p90, p95, maximum), sender/receiver concentration (HHI and top 1%/5% activity shares), repeated sender-receiver pairs, and amount/channel distributions conditioned on each sender's total cohort activity (1, 2, 3–4, 5+ transactions).
+- These are cohort-window account summaries, not rolling-window features. Inactive registry accounts are excluded from the active-account count.
+- The diagnostic is descriptive and introduces no arbitrary pass/fail thresholds. It does not align account identities between offline and live events or prove per-account sequence parity.
+- Next action: run focused tests, regenerate the event-time-aligned report, and inspect these account-level summaries before changing generator behaviour.
