@@ -5,7 +5,7 @@ python -m scripts.compare_fraud_parity --start 2026-12-01T09:59:44+00:00 --end 2
 """
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
@@ -51,7 +51,10 @@ CATEGORICAL_FEATURES = (
 
 
 def _parse_datetime(value: str) -> datetime:
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid ISO-8601 timestamp: {value}") from exc
     if parsed.tzinfo is None:
         raise argparse.ArgumentTypeError("timestamps must include a timezone, e.g. +00:00")
     return parsed.astimezone(timezone.utc)
@@ -74,32 +77,6 @@ def _load_matching_registry(session) -> BankingRegistry:
             "Refusing to compare cohorts built from different account populations."
         )
     return registry
-
-
-def _build_offline_cohort(
-    registry: BankingRegistry,
-    start: datetime,
-    end: datetime,
-    normal_count: int,
-    fraud_count: int,
-    aml_count: int,
-    seed: int,
-) -> list[dict]:
-    transactions = generate_transactions(
-        registry,
-        normal_count=normal_count,
-        fraud_count=fraud_count,
-        aml_count=aml_count,
-        seed=seed,
-    )
-    account_types = {
-        account.account_id: account.account_type for account in registry.accounts
-    }
-    records = [
-        transaction_to_fraud_record(transaction, account_types)
-        for transaction in transactions
-    ]
-    return build_feature_cohort(records, start, end)
 
 
 def run_comparison(args) -> Path:
@@ -129,9 +106,7 @@ def run_comparison(args) -> Path:
             offline_rows = build_feature_cohort(
                 offline_records,
                 offline_start,
-                offline_end.replace(microsecond=offline_end.microsecond + 1)
-                if offline_end.microsecond < 999999
-                else offline_end.replace(second=offline_end.second + 1, microsecond=0),
+                offline_end + timedelta(microseconds=1),
             )
 
         report = compare_feature_distributions(
@@ -208,6 +183,8 @@ def main() -> None:
         parser.error("--start must be earlier than --end")
     if min(args.normal_count, args.fraud_count, args.aml_count) < 0:
         parser.error("generation counts cannot be negative")
+    if args.normal_count + args.fraud_count + args.aml_count == 0:
+        parser.error("at least one generated transaction is required")
     output_path = run_comparison(args)
     print(f"Comparison report written to: {output_path}")
 
