@@ -15,6 +15,7 @@ from app.db.database import create_db_engine, create_session_factory
 from app.db.tables import AccountRow, CustomerRow
 from app.services.fraud_features import FEATURE_COLUMNS
 from app.services.fraud_parity import compare_feature_distributions
+from app.services.fraud_parity_behaviour import compare_account_behaviour
 from app.services.fraud_parity_cohorts import (
     align_records_to_event_times,
     build_feature_cohort,
@@ -108,10 +109,15 @@ def run_comparison(args) -> Path:
                 transaction_to_fraud_record(item, account_types)
                 for item in offline_transactions
             ]
+            reference_target_records = [
+                record for record in live_records
+                if args.start <= record["timestamp"] < args.end
+            ]
             if args.align_event_times_to_live:
                 offline_records = align_records_to_event_times(
                     offline_records, event_times
                 )
+                candidate_target_records = list(offline_records)
                 offline_records.extend(
                     record for record in live_records
                     if record["timestamp"] < args.start
@@ -119,6 +125,7 @@ def run_comparison(args) -> Path:
                 offline_start = args.start
                 offline_end = args.end
             else:
+                candidate_target_records = list(offline_records)
                 offline_start = min(item["timestamp"] for item in offline_records)
                 offline_end = max(item["timestamp"] for item in offline_records) + timedelta(microseconds=1)
             offline_rows = build_feature_cohort(
@@ -132,6 +139,10 @@ def run_comparison(args) -> Path:
             candidate_rows=offline_rows,
             numeric_features=NUMERIC_FEATURES,
             categorical_features=CATEGORICAL_FEATURES,
+        )
+        report["account_behaviour"] = compare_account_behaviour(
+            reference_records=reference_target_records,
+            candidate_records=candidate_target_records,
         )
         report["cohort_metadata"] = {
             "reference": {
