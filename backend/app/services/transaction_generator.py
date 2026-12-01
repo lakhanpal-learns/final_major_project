@@ -287,7 +287,7 @@ def generate_transactions(
     normal_group_is_fan_in = True
     for index in range(normal_count):
         group_offset = index % 20
-        if group_offset < 3:
+        if group_offset < 3 and len(account_ids) >= 4:
             if group_offset == 0:
                 chosen = rng.sample(account_ids, 4)
                 normal_hub = chosen[0]
