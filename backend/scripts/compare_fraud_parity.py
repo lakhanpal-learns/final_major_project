@@ -1,7 +1,7 @@
 """Run a descriptive offline-vs-live fraud feature distribution comparison.
 
 Example (from backend/):
-python -m scripts.compare_fraud_parity --start 2026-12-01T09:59:44+00:00 --end 2026-12-01T10:05:45+00:00
+python -m scripts.compare_fraud_parity --start 2026-12-01T09:59:44+00:00 --end 2026-12-01T10:05:45+00:00 --align-event-times-to-live
 """
 
 import argparse
@@ -16,8 +16,9 @@ from app.db.tables import AccountRow, CustomerRow
 from app.services.fraud_features import FEATURE_COLUMNS
 from app.services.fraud_parity import compare_feature_distributions
 from app.services.fraud_parity_cohorts import (
+    align_records_to_event_times,
     build_feature_cohort,
-    load_live_feature_cohort,
+    load_live_feature_records,
     transaction_to_fraud_record,
 )
 from app.services.registry import BankingRegistry, build_registry
@@ -85,7 +86,13 @@ def run_comparison(args) -> Path:
     try:
         with session_factory() as session:
             registry = _load_matching_registry(session)
-            live_rows = load_live_feature_cohort(session, args.start, args.end)
+            live_records = load_live_feature_records(session, args.start, args.end)
+            live_rows = build_feature_cohort(live_records, args.start, args.end)
+            event_times = sorted(
+                record["timestamp"]
+                for record in live_records
+                if args.start <= record["timestamp"] < args.end
+            )
             offline_transactions = generate_transactions(
                 registry,
                 normal_count=args.normal_count,
@@ -101,12 +108,23 @@ def run_comparison(args) -> Path:
                 transaction_to_fraud_record(item, account_types)
                 for item in offline_transactions
             ]
-            offline_start = min(item["timestamp"] for item in offline_records)
-            offline_end = max(item["timestamp"] for item in offline_records)
+            if args.align_event_times_to_live:
+                offline_records = align_records_to_event_times(
+                    offline_records, event_times
+                )
+                offline_records.extend(
+                    record for record in live_records
+                    if record["timestamp"] < args.start
+                )
+                offline_start = args.start
+                offline_end = args.end
+            else:
+                offline_start = min(item["timestamp"] for item in offline_records)
+                offline_end = max(item["timestamp"] for item in offline_records) + timedelta(microseconds=1)
             offline_rows = build_feature_cohort(
                 offline_records,
                 offline_start,
-                offline_end + timedelta(microseconds=1),
+                offline_end,
             )
 
         report = compare_feature_distributions(
@@ -133,17 +151,26 @@ def run_comparison(args) -> Path:
                 "generated_rows": len(offline_transactions),
                 "feature_rows": len(offline_rows),
                 "window_start_utc": offline_start.isoformat(),
-                "window_end_utc": offline_end.isoformat(),
+                "window_end_utc_exclusive": offline_end.isoformat(),
                 "window_seconds": (offline_end - offline_start).total_seconds(),
                 "fraud_label_count": sum(row["is_fraud"] for row in offline_rows),
+                "event_time_schedule": (
+                    "observed live transaction timestamps"
+                    if args.align_event_times_to_live else
+                    "offline generator timestamps"
+                ),
+                "shared_live_pre_window_history": bool(args.align_event_times_to_live),
             },
             "feature_columns": list(FEATURE_COLUMNS),
         }
         report["interpretation"] = (
-            "Descriptive comparison only. The live and offline observation windows "
-            "may have different durations and event rates; rolling-count differences "
-            "must be interpreted alongside cohort_metadata. This report does not "
-            "establish production parity or justify retraining by itself."
+            "Descriptive comparison only. When --align-event-times-to-live is used, "
+            "candidate events are assigned the sorted timestamps observed in the live "
+            "cohort and share its pre-window ledger history. This aligns global event-time "
+            "density and rolling-window context, but does not align account selection, "
+            "per-account behaviour, scenario composition, or transaction values. "
+            "It is a diagnostic comparison, not proof of generator parity or grounds "
+            "for retraining by itself."
         )
 
         output_dir = Path(args.output_dir)
@@ -169,6 +196,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--aml-count", type=int, default=1_000)
     parser.add_argument("--seed", type=int, default=99)
     parser.add_argument(
+        "--align-event-times-to-live",
+        action="store_true",
+        help="Use observed live timestamps and shared live pre-window history for the offline candidate",
+    )
+    parser.add_argument(
         "--output-dir",
         default="data/processed/fraud_parity",
         help="Output directory, relative to the backend working directory",
@@ -185,6 +217,8 @@ def main() -> None:
         parser.error("generation counts cannot be negative")
     if args.normal_count + args.fraud_count + args.aml_count == 0:
         parser.error("at least one generated transaction is required")
+    if args.align_event_times_to_live and args.aml_count in (1, 2, 3):
+        parser.error("--aml-count must be 0 or at least 4")
     output_path = run_comparison(args)
     print(f"Comparison report written to: {output_path}")
 
