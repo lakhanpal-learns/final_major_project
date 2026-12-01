@@ -55,6 +55,15 @@ def test_dataset_extracts_seed_cohort_and_excludes_live_outbox_transactions(sess
         is_fraud=False,
         is_aml_suspicious=False,
     ))
+    session.add(TransactionRow(
+        transaction_id="SEED_PENDING_0001",
+        sender_account_id=sender.account_id,
+        receiver_account_id=receiver.account_id,
+        amount=Decimal("15.00"), currency="INR", transaction_type="TRANSFER",
+        channel="UPI", status="PENDING",
+        timestamp=live_time + timedelta(minutes=1),
+        is_fraud=False, is_aml_suspicious=False,
+    ))
     session.add(OutboxEventRow(
         event_id="00000000-0000-0000-0000-000000000001",
         aggregate_type="transaction",
@@ -69,6 +78,7 @@ def test_dataset_extracts_seed_cohort_and_excludes_live_outbox_transactions(sess
     rows, summary = prepare_fraud_dataset(session)
     assert summary["total_rows"] == len(transactions)
     assert summary["excluded_live_transactions"] == 1
+    assert summary["excluded_non_completed_transactions"] == 1
     assert summary["fraud"] == sum(item.is_fraud for item in transactions)
     assert all(row["dataset_split"] in {"train", "validation", "test"} for row in rows)
     assert "sender_balance_after" in summary["excluded_columns"]
@@ -166,6 +176,7 @@ def test_offline_synthetic_csv_source_prepares_rows_without_database(tmp_path):
             "currency": "INR",
             "transaction_type": "TRANSFER",
             "channel": "UPI",
+            "status": "COMPLETED",
             "timestamp": f"2025-01-01T00:{i:02d}:00+00:00",
             "sender_balance_before": "1000.00",
             "sender_balance_after": "900.00",
@@ -214,7 +225,7 @@ def test_offline_synthetic_csv_rejects_unknown_account_reference(tmp_path):
         "transaction_id": "TXN1", "sender_account_id": "ACC1",
         "receiver_account_id": "MISSING", "amount": "10.00",
         "currency": "INR", "transaction_type": "TRANSFER", "channel": "UPI",
-        "timestamp": "2025-01-01T00:00:00+00:00", "is_fraud": "False",
+        "status": "COMPLETED", "timestamp": "2025-01-01T00:00:00+00:00", "is_fraud": "False",
     }
     with (tmp_path / "transactions.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(transaction))
@@ -222,4 +233,65 @@ def test_offline_synthetic_csv_rejects_unknown_account_reference(tmp_path):
         writer.writerow(transaction)
 
     with pytest.raises(ValueError, match="Unknown account reference"):
+        load_synthetic_csv_records(tmp_path)
+
+
+def test_offline_synthetic_csv_rejects_non_completed_status(tmp_path):
+    import csv
+    import json
+    from app.services.fraud_dataset import load_synthetic_csv_records
+
+    (tmp_path / "metadata.json").write_text(json.dumps({
+        "dataset_type": "synthetic", "counts": {"transaction_count": 1}
+    }), encoding="utf-8")
+    with (tmp_path / "accounts.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["account_id", "account_type"])
+        writer.writeheader()
+        writer.writerows([
+            {"account_id": "ACC1", "account_type": "SAVINGS"},
+            {"account_id": "ACC2", "account_type": "CURRENT"},
+        ])
+    transaction = {
+        "transaction_id": "TXN1", "sender_account_id": "ACC1",
+        "receiver_account_id": "ACC2", "amount": "10.00",
+        "currency": "INR", "transaction_type": "TRANSFER", "channel": "UPI",
+        "status": "PENDING", "timestamp": "2025-01-01T00:00:00+00:00",
+        "is_fraud": "False",
+    }
+    with (tmp_path / "transactions.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(transaction))
+        writer.writeheader()
+        writer.writerow(transaction)
+
+    with pytest.raises(ValueError, match="accepts COMPLETED only"):
+        load_synthetic_csv_records(tmp_path)
+
+
+def test_offline_synthetic_csv_requires_explicit_status(tmp_path):
+    import csv
+    import json
+    from app.services.fraud_dataset import load_synthetic_csv_records
+
+    (tmp_path / "metadata.json").write_text(json.dumps({
+        "dataset_type": "synthetic", "counts": {"transaction_count": 1}
+    }), encoding="utf-8")
+    with (tmp_path / "accounts.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["account_id", "account_type"])
+        writer.writeheader()
+        writer.writerows([
+            {"account_id": "ACC1", "account_type": "SAVINGS"},
+            {"account_id": "ACC2", "account_type": "CURRENT"},
+        ])
+    transaction = {
+        "transaction_id": "TXN1", "sender_account_id": "ACC1",
+        "receiver_account_id": "ACC2", "amount": "10.00",
+        "currency": "INR", "transaction_type": "TRANSFER", "channel": "UPI",
+        "timestamp": "2025-01-01T00:00:00+00:00", "is_fraud": "False",
+    }
+    with (tmp_path / "transactions.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(transaction))
+        writer.writeheader()
+        writer.writerow(transaction)
+
+    with pytest.raises(ValueError, match="missing required columns"):
         load_synthetic_csv_records(tmp_path)
