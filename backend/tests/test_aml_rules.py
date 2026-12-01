@@ -191,7 +191,7 @@ def test_shared_generated_aml_motif_is_detected_by_frozen_v3_rules(factory, typo
                 found = evaluate_aml_event(evaluation_session, event)
             final_findings = found
     assert typology in {item["typology"] for item in final_findings}
-\n
+
 
 @pytest.mark.parametrize("direction", ("FAN_IN", "FAN_OUT"))
 def test_three_edge_normal_hub_lookalike_does_not_trigger_fan_rule(factory, direction):
