@@ -60,7 +60,7 @@ def load_synthetic_csv_records(input_dir: str | Path) -> tuple[list[dict], dict]
 
     required = {
         "transaction_id", "sender_account_id", "receiver_account_id",
-        "amount", "currency", "transaction_type", "channel", "timestamp", "is_fraud",
+        "amount", "currency", "transaction_type", "channel", "status", "timestamp", "is_fraud",
     }
     records = []
     seen_ids: set[str] = set()
@@ -80,6 +80,12 @@ def load_synthetic_csv_records(input_dir: str | Path) -> tuple[list[dict], dict]
                 raise ValueError(f"Unknown account reference at CSV line {line_number}.")
             if sender_id == receiver_id:
                 raise ValueError(f"Self-transfer at CSV line {line_number}.")
+            status = row["status"].strip().upper()
+            if status != "COMPLETED":
+                raise ValueError(
+                    f"Unsupported transaction status at CSV line {line_number}: "
+                    f"{row['status']!r}; fraud training history accepts COMPLETED only."
+                )
             amount = Decimal(row["amount"])
             if not amount.is_finite() or amount <= 0:
                 raise ValueError(f"Invalid transaction amount at CSV line {line_number}.")
@@ -92,6 +98,7 @@ def load_synthetic_csv_records(input_dir: str | Path) -> tuple[list[dict], dict]
                 "currency": row["currency"],
                 "transaction_type": row["transaction_type"],
                 "channel": row["channel"],
+                "status": status,
                 "timestamp": timestamp,
                 "sender_account_type": account_types[sender_id],
                 "receiver_account_type": account_types[receiver_id],
@@ -136,7 +143,7 @@ def load_seed_cohort_records(session: Session) -> list[dict]:
     statement = (
         select(TransactionRow, AccountRow.account_type.label("sender_account_type"))
         .join(AccountRow, AccountRow.account_id == TransactionRow.sender_account_id)
-        .where(~has_outbox)
+        .where(~has_outbox, TransactionRow.status == "COMPLETED")
         .order_by(TransactionRow.timestamp, TransactionRow.transaction_id)
     )
     rows = session.execute(statement).all()
@@ -171,6 +178,9 @@ def prepare_fraud_dataset(session: Session) -> tuple[list[dict], dict]:
     )
     summary = validate_fraud_dataset(split_rows)
     summary["source_cohort"] = "seed transactions without matching outbox aggregate"
+    summary["excluded_non_completed_transactions"] = session.query(TransactionRow).filter(
+        ~has_outbox, TransactionRow.status != "COMPLETED"
+    ).count()
     summary["excluded_live_transactions"] = session.query(TransactionRow).filter(
         exists(select(OutboxEventRow.event_id).where(
             OutboxEventRow.aggregate_id == TransactionRow.transaction_id
