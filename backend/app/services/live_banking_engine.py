@@ -22,8 +22,10 @@ from sqlalchemy.orm import sessionmaker
 from app.db.repository import persist_live_transfer
 from app.db.tables import AccountRow
 from app.services.transaction_generator import (
+    _AML_TYPOLOGIES,
     _CHANNELS,
     _FRAUD_SCENARIOS,
+    _build_aml_edges,
     _profile_accounts,
 )
 
@@ -76,7 +78,10 @@ class LiveBankingEngine:
         self._fraud_scenario_name: str | None = None
         self._aml_injected = 0
         self._aml_scenarios = 0
-        self._aml_scenario_accounts: tuple[list[str], str] | None = None
+        self._aml_scenario_edges: list[tuple[str, str, Decimal]] | None = None
+        self._aml_scenario_typology: str | None = None
+        self._normal_hard_negative: tuple[str, tuple[str, str, str], bool] | None = None
+        self._last_event_timestamp: datetime | None = None
         self._behavior_profiles: dict[str, object] | None = None
         self._last_error: str | None = None
         self._rate = transactions_per_second
@@ -221,21 +226,25 @@ class LiveBankingEngine:
             is_aml = aml_edge is not None
             is_fraud = _is_fraud_slot(sequence)
             timestamp = datetime.now(timezone.utc)
+            if self._last_event_timestamp is not None and timestamp <= self._last_event_timestamp:
+                from datetime import timedelta
+                timestamp = self._last_event_timestamp + timedelta(microseconds=1)
             fraud_scenario = None
 
             if is_aml:
                 if aml_edge == 0:
-                    chosen = self._rng.sample(accounts, 5)
-                    self._aml_scenario_accounts = (
-                        [account.account_id for account in chosen[:4]],
-                        chosen[4].account_id,
+                    block = (sequence - 2996) // 3000
+                    self._aml_scenario_typology = _AML_TYPOLOGIES[block % len(_AML_TYPOLOGIES)]
+                    self._aml_scenario_edges = _build_aml_edges(
+                        self._aml_scenario_typology,
+                        [account.account_id for account in accounts],
+                        4,
+                        self._rng,
                     )
-                if self._aml_scenario_accounts is None:
+                if self._aml_scenario_edges is None or self._aml_scenario_typology is None:
                     raise RuntimeError("AML scenario state is missing")
-                senders, receiver_id = self._aml_scenario_accounts
-                sender_id = senders[aml_edge]
-                requested = Decimal(self._rng.randint(25_000, 35_000))
-                aml_typology = "FAN_IN"
+                sender_id, receiver_id, requested = self._aml_scenario_edges[aml_edge]
+                aml_typology = self._aml_scenario_typology
                 channel = self._rng.choice(_CHANNELS)
             elif is_fraud:
                 if sequence % 2000 == 1000:
@@ -253,8 +262,22 @@ class LiveBankingEngine:
                 )
                 aml_typology = None
             else:
-                sender, receiver = self._rng.sample(accounts, 2)
-                sender_id, receiver_id = sender.account_id, receiver.account_id
+                hard_negative_offset = sequence % 20 - 5
+                if hard_negative_offset == 0:
+                    chosen = self._rng.sample(accounts, 4)
+                    hub_id = chosen[0].account_id
+                    other_ids = tuple(row.account_id for row in chosen[1:])
+                    fan_in = ((sequence // 20) % 2) == 0
+                    self._normal_hard_negative = (hub_id, other_ids, fan_in)
+                if hard_negative_offset in (0, 1, 2) and self._normal_hard_negative is not None:
+                    hub_id, other_ids, fan_in = self._normal_hard_negative
+                    other_id = other_ids[hard_negative_offset]
+                    sender_id, receiver_id = (other_id, hub_id) if fan_in else (hub_id, other_id)
+                    if hard_negative_offset == 2:
+                        self._normal_hard_negative = None
+                else:
+                    sender, receiver = self._rng.sample(accounts, 2)
+                    sender_id, receiver_id = sender.account_id, receiver.account_id
                 sender_profile = profiles[sender_id]
                 if self._rng.random() < 0.08:
                     requested = Decimal(self._rng.randrange(50_000, 350_001))
@@ -292,6 +315,7 @@ class LiveBankingEngine:
             )
             session.commit()
 
+        self._last_event_timestamp = timestamp
         with self._lock:
             self._generated += 1
             if is_fraud:
@@ -304,7 +328,8 @@ class LiveBankingEngine:
                 self._aml_injected += 1
                 if aml_edge == 3:
                     self._aml_scenarios += 1
-                    self._aml_scenario_accounts = None
+                    self._aml_scenario_edges = None
+                    self._aml_scenario_typology = None
         return transaction_id
 
     def _run(self) -> None:
