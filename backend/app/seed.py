@@ -14,7 +14,7 @@ from app.services.transaction_generator import generate_transactions
 def seed_database(
     session: Session,
     *,
-    customer_count: int = 100,
+    customer_count: int = 1_000,
     normal_count: int = 500,
     fraud_count: int = 25,
     aml_count: int = 25,
