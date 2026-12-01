@@ -26,6 +26,8 @@ from app.services.transaction_generator import (
     _CHANNELS,
     _FRAUD_SCENARIOS,
     _build_aml_edges,
+    _build_fraud_recipients,
+    _fraud_transfer_values,
     _profile_accounts,
 )
 
@@ -174,38 +176,23 @@ class LiveBankingEngine:
             )[:1])
         else:
             sender = self._rng.choice(accounts)
-        available_receivers = [row.account_id for row in accounts if row.account_id != sender.account_id]
-        if scenario == "REPEATED_BENEFICIARY_BURST":
-            receiver_ids = (self._rng.choice(available_receivers),) * 2
-        else:
-            receiver_ids = tuple(self._rng.sample(available_receivers, 2))
+        receiver_ids = tuple(
+            _build_fraud_recipients(
+                scenario,
+                sender.account_id,
+                [row.account_id for row in accounts],
+                2,
+                self._rng,
+            )
+        )
         self._fraud_scenario_accounts = (sender.account_id, receiver_ids)
         self._fraud_scenario_name = scenario
 
     def _fraud_transfer(
         self, *, profile, scenario: str
     ) -> tuple[Decimal, str]:
-        """Return scenario-specific requested amount and channel for one pair edge."""
-        if scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
-            requested = Decimal(min(400_000, max(20_000, int(profile.typical_amount) * self._rng.randint(3, 8))))
-            channel = self._rng.choice(profile.channels)
-        elif scenario == "RAPID_REPEATED_TRANSFERS":
-            requested = Decimal(self._rng.randint(2_000, 80_000))
-            channel = self._rng.choice(profile.channels)
-        elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
-            requested = Decimal(self._rng.randint(5_000, 250_000))
-            unusual_channels = tuple(item for item in _CHANNELS if item not in profile.channels)
-            channel = self._rng.choice(unusual_channels or _CHANNELS)
-        elif scenario == "MULTI_RECIPIENT_BURST":
-            requested = Decimal(self._rng.randint(3_000, 120_000))
-            channel = self._rng.choice(profile.channels)
-        elif scenario == "LOW_VALUE_HIGH_VELOCITY":
-            requested = Decimal(self._rng.randint(100, 2_000))
-            channel = self._rng.choice(profile.channels)
-        else:  # REPEATED_BENEFICIARY_BURST
-            requested = Decimal(self._rng.randint(2_000, 90_000))
-            channel = self._rng.choice(profile.channels)
-        return requested, channel
+        """Use the same scenario amount/channel sampler as offline generation."""
+        return _fraud_transfer_values(scenario, profile, self._rng)
 
     def generate_one(self) -> str | None:
         """Generate and commit one completed transfer with deterministic slot scheduling."""
