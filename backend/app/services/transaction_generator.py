@@ -56,10 +56,11 @@ class _Event:
     aml_typology: str | None = None
 
 
-def _profile_accounts(registry: BankingRegistry, rng: random.Random) -> dict[str, _BehaviorProfile]:
-    """Create reproducible per-account behavior profiles for normal activity."""
+def _profile_accounts(registry: BankingRegistry | list, rng: random.Random) -> dict[str, _BehaviorProfile]:
+    """Create reproducible profiles from an in-memory registry or persisted account rows."""
     profiles: dict[str, _BehaviorProfile] = {}
-    for account in registry.accounts:
+    accounts = registry.accounts if isinstance(registry, BankingRegistry) else registry
+    for account in accounts:
         if account.account_type == "CURRENT":
             channels = ("NEFT", "RTGS", "IMPS", "INTERNAL")
             typical = Decimal(rng.randrange(8_000, 80_001))
