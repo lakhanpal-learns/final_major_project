@@ -122,6 +122,58 @@ def _event(
     )
 
 
+
+def _build_fraud_recipients(
+    scenario: str,
+    sender_id: str,
+    account_ids: list[str],
+    group_size: int,
+    rng: random.Random,
+) -> list[str]:
+    """Select the recipient pattern for a fraud group, shared by offline/live paths."""
+    available = [account_id for account_id in account_ids if account_id != sender_id]
+    if not available:
+        raise ValueError("fraud scenarios require at least two accounts")
+    if group_size < 1:
+        raise ValueError("fraud group size must be positive")
+    if scenario == "REPEATED_BENEFICIARY_BURST":
+        beneficiary = rng.choice(available)
+        return [beneficiary] * group_size
+    if group_size <= len(available):
+        return rng.sample(available, group_size)
+    return [rng.choice(available) for _ in range(group_size)]
+
+
+def _fraud_transfer_values(
+    scenario: str,
+    profile: _BehaviorProfile,
+    rng: random.Random,
+) -> tuple[Decimal, str]:
+    """Sample the amount and channel for one edge of a shared fraud scenario."""
+    if scenario not in _FRAUD_SCENARIOS:
+        raise ValueError(f"unsupported fraud scenario: {scenario}")
+    if scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
+        amount = min(400_000, max(20_000, int(profile.typical_amount) * rng.randint(3, 8)))
+        channel = rng.choice(profile.channels)
+    elif scenario == "RAPID_REPEATED_TRANSFERS":
+        amount = rng.randrange(2_000, 80_001)
+        channel = rng.choice(profile.channels)
+    elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
+        amount = rng.randrange(5_000, 250_001)
+        unusual_channels = tuple(item for item in _CHANNELS if item not in profile.channels)
+        channel = rng.choice(unusual_channels or _CHANNELS)
+    elif scenario == "MULTI_RECIPIENT_BURST":
+        amount = rng.randrange(3_000, 120_001)
+        channel = rng.choice(profile.channels)
+    elif scenario == "LOW_VALUE_HIGH_VELOCITY":
+        amount = rng.randrange(100, 2_001)
+        channel = rng.choice(profile.channels)
+    else:  # REPEATED_BENEFICIARY_BURST
+        amount = rng.randrange(2_000, 90_001)
+        channel = rng.choice(profile.channels)
+    return Decimal(amount), channel
+
+
 def _aml_group_sizes(
     count: int,
     rng: random.Random,
@@ -308,34 +360,18 @@ def generate_transactions(
         fraud_group_number += 1
         sender = rng.choice(account_ids)
         available_recipients = [item for item in account_ids if item != sender]
-        if scenario == "REPEATED_BENEFICIARY_BURST":
-            beneficiary = rng.choice(available_recipients)
-            recipients = [beneficiary] * group_size
-        elif group_size <= len(available_recipients):
-            recipients = rng.sample(available_recipients, group_size)
-        else:
-            recipients = [rng.choice(available_recipients) for _ in range(group_size)]
+        recipients = _build_fraud_recipients(
+            scenario, sender, account_ids, group_size, rng
+        )
         profile = profiles[sender]
         start_time = _timestamp(base_time, rng, profile)
         for offset, receiver in enumerate(recipients):
-            if scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
-                amount = min(400_000, max(20_000, int(profile.typical_amount) * rng.randint(3, 8)))
-            elif scenario == "RAPID_REPEATED_TRANSFERS":
-                amount = rng.randrange(2_000, 80_001)
-            elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
-                amount = rng.randrange(5_000, 250_001)
-            elif scenario == "LOW_VALUE_HIGH_VELOCITY":
-                amount = rng.randrange(100, 2_001)
-            elif scenario == "REPEATED_BENEFICIARY_BURST":
-                amount = rng.randrange(2_000, 90_001)
-            else:
-                amount = rng.randrange(3_000, 120_001)
+            amount, event_channel = _fraud_transfer_values(scenario, profile, rng)
             event_time = start_time + timedelta(minutes=offset * rng.randrange(1, 4))
-            event_channels = _CHANNELS
             if scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
                 unusual_hour = (profile.active_hour + rng.choice((7, 8, 9, 10))) % 24
                 event_time = start_time.replace(hour=unusual_hour)
-                event_channels = tuple(channel for channel in _CHANNELS if channel not in profile.channels)
+            event_channels = (event_channel,)
             events.append(
                 _event(
                     sender,
@@ -343,7 +379,7 @@ def generate_transactions(
                     amount,
                     event_time,
                     rng,
-                    channels=event_channels or _CHANNELS,
+                    channels=event_channels,
                     fraud=True,
                     fraud_scenario=scenario,
                 )
