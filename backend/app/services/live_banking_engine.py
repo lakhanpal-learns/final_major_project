@@ -147,10 +147,23 @@ class LiveBankingEngine:
         return self._behavior_profiles
 
     def _start_fraud_pair(
-        self, accounts: list[AccountRow], by_id: dict[str, AccountRow], sequence: int
+        self,
+        accounts: list[AccountRow],
+        profiles: dict[str, object],
+        sequence: int,
+        timestamp: datetime,
     ) -> None:
         scenario = _fraud_scenario_for_sequence(sequence)
-        sender = self._rng.choice(accounts)
+        if scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
+            def outside_active_window(account: AccountRow) -> bool:
+                profile = profiles[account.account_id]
+                hour_distance = abs((timestamp.hour - profile.active_hour + 12) % 24 - 12)
+                return hour_distance > 4
+
+            candidates = [row for row in accounts if outside_active_window(row)]
+            sender = self._rng.choice(candidates or accounts)
+        else:
+            sender = self._rng.choice(accounts)
         available_receivers = [row.account_id for row in accounts if row.account_id != sender.account_id]
         if scenario == "REPEATED_BENEFICIARY_BURST":
             receiver_ids = (self._rng.choice(available_receivers),) * 2
@@ -160,14 +173,7 @@ class LiveBankingEngine:
         self._fraud_scenario_name = scenario
 
     def _fraud_transfer(
-        self,
-        *,
-        sequence: int,
-        sender: AccountRow,
-        receiver: AccountRow,
-        profile,
-        scenario: str,
-        timestamp: datetime,
+        self, *, profile, scenario: str
     ) -> tuple[Decimal, str]:
         """Return scenario-specific requested amount and channel for one pair edge."""
         if scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
@@ -228,7 +234,7 @@ class LiveBankingEngine:
                 channel = self._rng.choice(_CHANNELS)
             elif is_fraud:
                 if sequence % 2000 == 1000:
-                    self._start_fraud_pair(accounts, by_id, sequence)
+                    self._start_fraud_pair(accounts, profiles, sequence, timestamp)
                 if self._fraud_scenario_accounts is None or self._fraud_scenario_name is None:
                     raise RuntimeError("fraud scenario pair state is missing")
                 sender_id, receiver_ids = self._fraud_scenario_accounts
@@ -237,12 +243,8 @@ class LiveBankingEngine:
                 fraud_scenario = self._fraud_scenario_name
                 sender_profile = profiles[sender_id]
                 requested, channel = self._fraud_transfer(
-                    sequence=sequence,
-                    sender=by_id[sender_id],
-                    receiver=by_id[receiver_id],
                     profile=sender_profile,
                     scenario=fraud_scenario,
-                    timestamp=timestamp,
                 )
                 aml_typology = None
             else:
