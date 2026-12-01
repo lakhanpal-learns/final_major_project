@@ -125,16 +125,18 @@ def _event(
 def _aml_group_sizes(
     count: int,
     rng: random.Random,
-    min_size: int = 3,
+    min_size: int = 4,
     max_size: int = 6,
 ) -> list[int]:
-    """Partition AML events into balanced network groups of three to six edges."""
+    """Partition AML events into groups large enough for V3 typology evidence."""
     if count == 0:
         return []
     group_count = math.ceil(count / max_size)
+    while group_count > 1 and count // group_count < min_size:
+        group_count -= 1
     base_size, remainder = divmod(count, group_count)
     if base_size < min_size:
-        raise ValueError("AML groups must contain at least three events")
+        raise ValueError("AML groups must contain at least four events")
     # Balanced deterministic groups make each typology's intended motif
     # reproducible; the RNG parameter remains for call-site compatibility.
     return [base_size + 1] * remainder + [base_size] * (group_count - remainder)
@@ -206,8 +208,8 @@ def generate_transactions(
             raise ValueError(f"{name} cannot be negative")
     if len(registry.accounts) < 2:
         raise ValueError("registry must contain at least two accounts")
-    if aml_count in (1, 2):
-        raise ValueError("aml_count must be 0 or at least 3 to form a network pattern")
+    if aml_count in (1, 2, 3):
+        raise ValueError("aml_count must be 0 or at least 4 to satisfy AML V3 typology evidence")
     if aml_count and len(registry.accounts) < 6:
         raise ValueError("at least six accounts are required for AML network scenarios")
 
