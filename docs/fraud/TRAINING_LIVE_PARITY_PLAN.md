@@ -126,3 +126,19 @@ Passing synthetic tests proves only that the implementation behaves as specified
 ## 10. Working rule
 
 Implement first, test second, measure third, retrain last. No unnecessary database resets or repeated manual SQL diagnostics before the code and automated tests are ready.
+
+## 11. Implementation progress
+
+The first implementation slice is committed on `feature/fraud-v3-live-parity`:
+
+- Added `_build_aml_edges()` in `transaction_generator.py`; offline generation and live generation now use the same AML topology/amount builder.
+- Live AML injection rotates through STRUCTURING, FAN_IN, FAN_OUT, LAYERING, and CIRCULAR_TRANSFER, with a four-edge group per 3,000 successful transactions.
+- Live normal traffic now emits three-edge fan-in/fan-out hard-negative motifs every 20 successful transactions.
+- Live event timestamps are forced to increase strictly within one engine process, so a generated multi-edge motif cannot be reordered by equal timestamps.
+- Added tests for all five live AML motifs, the shared motif builder against the unchanged AML V3 evaluator, and three-edge fan-in/fan-out lookalikes remaining below the four-counterparty AML fan trigger.
+- AML offline groups now require enough edges to satisfy V3 evidence; undersized counts are rejected rather than silently producing undetectable AML motifs.
+
+**Not yet verified:** These commits have not been executed in the user's local environment. Run the focused test suite before treating this slice as passing.
+
+**Still open:** Full fraud scenario-spec sharing; offline/live event-time density parity; end-to-end Kafka consumer validation on a generated live stream; achieved-TPS profiling/fix; full regression suite; and only then fraud V3 retraining/evaluation.
+
