@@ -170,6 +170,11 @@ def load_seed_cohort_records(session: Session) -> list[dict]:
 
 def prepare_fraud_dataset(session: Session) -> tuple[list[dict], dict]:
     """Prepare the PostgreSQL seed cohort (legacy/local operational source)."""
+    has_outbox = exists(
+        select(OutboxEventRow.event_id).where(
+            OutboxEventRow.aggregate_id == TransactionRow.transaction_id
+        )
+    )
     source_records = load_seed_cohort_records(session)
     ordered_records = ordered_fraud_records(source_records)
     feature_rows = build_fraud_feature_rows(ordered_records)
