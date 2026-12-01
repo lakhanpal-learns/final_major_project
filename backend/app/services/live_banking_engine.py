@@ -162,6 +162,11 @@ class LiveBankingEngine:
 
             candidates = [row for row in accounts if outside_active_window(row)]
             sender = self._rng.choice(candidates or accounts)
+        elif scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
+            candidates = [row for row in accounts if Decimal(row.balance) >= Decimal("2000000")]
+            sender = self._rng.choice(candidates or sorted(
+                accounts, key=lambda row: Decimal(row.balance), reverse=True
+            )[:1])
         else:
             sender = self._rng.choice(accounts)
         available_receivers = [row.account_id for row in accounts if row.account_id != sender.account_id]
