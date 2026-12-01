@@ -138,9 +138,16 @@ def test_live_generator_builds_each_offline_fraud_behaviour_family(session_facto
     assert engine.status()["generated_fraud_transactions"] == 2
 
 
-def test_live_generator_injects_one_four_edge_aml_fan_in_per_3000(session_factory):
+@pytest.mark.parametrize(
+    "typology",
+    ("STRUCTURING", "FAN_IN", "FAN_OUT", "LAYERING", "CIRCULAR_TRANSFER"),
+)
+def test_live_generator_injects_each_four_edge_aml_typology_per_3000(
+    session_factory, typology
+):
+    typology_index = ("STRUCTURING", "FAN_IN", "FAN_OUT", "LAYERING", "CIRCULAR_TRANSFER").index(typology)
     engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=22)
-    engine._generated = 2995
+    engine._generated = 2995 + typology_index * 3000
 
     transaction_ids = [engine.generate_one() for _ in range(4)]
 
@@ -148,14 +155,50 @@ def test_live_generator_injects_one_four_edge_aml_fan_in_per_3000(session_factor
         rows = [session.get(TransactionRow, item) for item in transaction_ids]
         assert all(row is not None for row in rows)
         assert all(row.is_aml_suspicious is True for row in rows)
-        assert all(row.aml_typology == "FAN_IN" for row in rows)
+        assert {row.aml_typology for row in rows} == {typology}
         assert all(row.is_fraud is False for row in rows)
-        assert len({row.sender_account_id for row in rows}) == 4
-        assert len({row.receiver_account_id for row in rows}) == 1
-        assert all(Decimal("25000") <= row.amount <= Decimal("35000") for row in rows)
-        assert sum((row.amount for row in rows), Decimal("0")) >= Decimal("100000")
-        assert all(row.receiver_account_id not in {item.sender_account_id for item in rows}
-                   for row in rows)
+        assert all(row.status == "COMPLETED" for row in rows)
+
+        if typology == "FAN_IN":
+            assert len({row.sender_account_id for row in rows}) == 4
+            assert len({row.receiver_account_id for row in rows}) == 1
+            assert all(Decimal("45000") <= row.amount <= Decimal("100000") for row in rows)
+            assert sum((row.amount for row in rows), Decimal("0")) >= Decimal("100000")
+        elif typology == "FAN_OUT":
+            assert len({row.sender_account_id for row in rows}) == 1
+            assert len({row.receiver_account_id for row in rows}) == 4
+        elif typology == "STRUCTURING":
+            assert len({row.sender_account_id for row in rows}) == 1
+            assert len({row.receiver_account_id for row in rows}) == 4
+            assert all(Decimal("25000") <= row.amount <= Decimal("45000") for row in rows)
+        elif typology == "LAYERING":
+            assert all(rows[i].receiver_account_id == rows[i + 1].sender_account_id for i in range(3))
+            assert all(rows[i].timestamp < rows[i + 1].timestamp for i in range(3))
+        else:
+            assert all(rows[i].receiver_account_id == rows[(i + 1) % 4].sender_account_id
+                       for i in range(4))
+            assert all(rows[i].timestamp < rows[i + 1].timestamp for i in range(3))
+
     assert engine.status()["generated_aml_transactions"] == 4
     assert engine.status()["generated_aml_scenarios"] == 1
-    assert engine.status()["generated_transactions"] == 2999
+    assert engine.status()["generated_transactions"] == 2999 + typology_index * 3000
+
+
+def test_live_normal_stream_includes_three_edge_hard_negative_hub_motifs(session_factory):
+    engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=23)
+    engine._generated = 4
+
+    transaction_ids = [engine.generate_one() for _ in range(3)]
+
+    with session_factory() as session:
+        rows = [session.get(TransactionRow, item) for item in transaction_ids]
+        assert all(row is not None for row in rows)
+        assert all(row.is_aml_suspicious is False for row in rows)
+        assert all(row.aml_typology is None for row in rows)
+        fan_in = len({row.sender_account_id for row in rows}) == 3 and len(
+            {row.receiver_account_id for row in rows}
+        ) == 1
+        fan_out = len({row.sender_account_id for row in rows}) == 1 and len(
+            {row.receiver_account_id for row in rows}
+        ) == 3
+        assert fan_in or fan_out
