@@ -82,3 +82,46 @@ def test_features_have_no_identifiers_or_non_fraud_labels():
     row = build_fraud_feature_rows([_record("secret-id", now)])[0]
     assert set(row) == set(FEATURE_COLUMNS) | {"is_fraud"}
     assert not any("account_id" in name or "scenario" in name for name in row)
+
+
+def test_shared_feature_calculator_uses_open_boundaries_for_every_window():
+    from app.services.fraud_features import build_fraud_feature_row
+
+    target = datetime(2025, 1, 31, 12, 0, tzinfo=timezone.utc)
+    history = [
+        (target - timedelta(days=30), 5.0, "R0"),
+        (target - timedelta(days=29), 60.0, "R1"),
+        (target - timedelta(hours=24), 50.0, "R2"),
+        (target - timedelta(hours=1), 40.0, "R3"),
+        (target - timedelta(minutes=15), 30.0, "R2"),
+        (target - timedelta(minutes=5), 20.0, "R2"),
+        (target - timedelta(minutes=4), 10.0, "R2"),
+        (target, 999.0, "SAME_TIME"),
+    ]
+    incoming = [
+        target - timedelta(hours=24),
+        target - timedelta(hours=23),
+        target,
+    ]
+    record = _record(
+        "target",
+        target,
+        sender="A",
+        receiver="Z",
+        amount="125",
+    )
+
+    features = build_fraud_feature_row(record, history, incoming)
+
+    assert features["sender_txn_count_5m"] == 1
+    assert features["sender_txn_count_15m"] == 2
+    assert features["sender_txn_count_1h"] == 3
+    assert features["sender_txn_count_24h"] == 4
+    assert features["sender_amount_sum_24h"] == 100.0
+    assert features["sender_unique_recipients_1h"] == 2
+    assert features["sender_unique_recipients_24h"] == 3
+    assert features["sender_max_recipient_txn_count_24h"] == 3
+    assert features["sender_recipient_repeat_ratio_24h"] == 3 / 4
+    assert features["receiver_txn_count_24h"] == 1
+    assert features["sender_avg_amount_30d"] == 35.0
+
