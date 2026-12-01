@@ -1,0 +1,984 @@
+{
+  "account_behaviour": {
+    "candidate": {
+      "amount_and_channel_by_sender_activity": {
+        "1": {
+          "channel_counts": {
+            "IMPS": 92,
+            "INTERNAL": 91,
+            "NEFT": 90,
+            "RTGS": 46,
+            "UPI": 57
+          },
+          "channel_proportions": {
+            "IMPS": 0.24468085106382978,
+            "INTERNAL": 0.24202127659574468,
+            "NEFT": 0.2393617021276596,
+            "RTGS": 0.12234042553191489,
+            "UPI": 0.15159574468085107
+          },
+          "mean_amount": 51982.1410106383,
+          "transactions": 376
+        },
+        "2": {
+          "channel_counts": {
+            "IMPS": 139,
+            "INTERNAL": 139,
+            "NEFT": 113,
+            "RTGS": 73,
+            "UPI": 66
+          },
+          "channel_proportions": {
+            "IMPS": 0.2622641509433962,
+            "INTERNAL": 0.2622641509433962,
+            "NEFT": 0.21320754716981133,
+            "RTGS": 0.13773584905660377,
+            "UPI": 0.12452830188679245
+          },
+          "mean_amount": 51410.15475471698,
+          "transactions": 530
+        },
+        "3-4": {
+          "channel_counts": {
+            "IMPS": 156,
+            "INTERNAL": 170,
+            "NEFT": 142,
+            "RTGS": 82,
+            "UPI": 76
+          },
+          "channel_proportions": {
+            "IMPS": 0.24920127795527156,
+            "INTERNAL": 0.2715654952076677,
+            "NEFT": 0.2268370607028754,
+            "RTGS": 0.13099041533546327,
+            "UPI": 0.12140575079872204
+          },
+          "mean_amount": 53254.75758785942,
+          "transactions": 626
+        },
+        "5+": {
+          "channel_counts": {
+            "IMPS": 45,
+            "INTERNAL": 37,
+            "NEFT": 40,
+            "RTGS": 16,
+            "UPI": 16
+          },
+          "channel_proportions": {
+            "IMPS": 0.2922077922077922,
+            "INTERNAL": 0.24025974025974026,
+            "NEFT": 0.2597402597402597,
+            "RTGS": 0.1038961038961039,
+            "UPI": 0.1038961038961039
+          },
+          "mean_amount": 51230.26623376623,
+          "transactions": 154
+        }
+      },
+      "receiver_concentration": {
+        "hhi": 0.0015872814849524873,
+        "top_1pct_account_transaction_share": 0.03499406880189798,
+        "top_5pct_account_transaction_share": 0.1387900355871886
+      },
+      "receiver_transactions_per_active_account": {
+        "active_accounts": 849,
+        "max": 9.0,
+        "mean": 1.9858657243816253,
+        "p50": 2.0,
+        "p90": 3.0,
+        "p95": 4.0,
+        "total_transactions": 1686
+      },
+      "sender_concentration": {
+        "hhi": 0.001552805956245629,
+        "top_1pct_account_transaction_share": 0.03202846975088968,
+        "top_5pct_account_transaction_share": 0.12455516014234876
+      },
+      "sender_receiver_pairs": {
+        "max_transactions_per_pair": 2,
+        "repeated_pair_share": 0.0011876484560570072,
+        "repeated_pairs": 2,
+        "transaction_share_on_repeated_pairs": 0.002372479240806643,
+        "transactions_on_repeated_pairs": 4,
+        "unique_pairs": 1684
+      },
+      "sender_transactions_per_active_account": {
+        "active_accounts": 856,
+        "max": 7.0,
+        "mean": 1.969626168224299,
+        "p50": 2.0,
+        "p90": 4.0,
+        "p95": 4.0,
+        "total_transactions": 1686
+      },
+      "transactions": 1686
+    },
+    "interpretation": "Descriptive cohort-level account behaviour. Account counts are based only on transactions inside each supplied cohort; inactive registry accounts are not included. No parity threshold or pass/fail decision is implied.",
+    "reference": {
+      "amount_and_channel_by_sender_activity": {
+        "1": {
+          "channel_counts": {
+            "IMPS": 90,
+            "INTERNAL": 88,
+            "NEFT": 96,
+            "RTGS": 49,
+            "UPI": 43
+          },
+          "channel_proportions": {
+            "IMPS": 0.2459016393442623,
+            "INTERNAL": 0.24043715846994534,
+            "NEFT": 0.26229508196721313,
+            "RTGS": 0.13387978142076504,
+            "UPI": 0.11748633879781421
+          },
+          "mean_amount": 58659.10054644809,
+          "transactions": 366
+        },
+        "2": {
+          "channel_counts": {
+            "IMPS": 121,
+            "INTERNAL": 126,
+            "NEFT": 143,
+            "RTGS": 65,
+            "UPI": 65
+          },
+          "channel_proportions": {
+            "IMPS": 0.2326923076923077,
+            "INTERNAL": 0.2423076923076923,
+            "NEFT": 0.275,
+            "RTGS": 0.125,
+            "UPI": 0.125
+          },
+          "mean_amount": 49810.213596153844,
+          "transactions": 520
+        },
+        "3-4": {
+          "channel_counts": {
+            "IMPS": 156,
+            "INTERNAL": 172,
+            "NEFT": 175,
+            "RTGS": 91,
+            "UPI": 55
+          },
+          "channel_proportions": {
+            "IMPS": 0.24036979969183359,
+            "INTERNAL": 0.2650231124807396,
+            "NEFT": 0.2696456086286595,
+            "RTGS": 0.14021571648690292,
+            "UPI": 0.0847457627118644
+          },
+          "mean_amount": 52001.32486902928,
+          "transactions": 649
+        },
+        "5+": {
+          "channel_counts": {
+            "IMPS": 39,
+            "INTERNAL": 42,
+            "NEFT": 37,
+            "RTGS": 22,
+            "UPI": 11
+          },
+          "channel_proportions": {
+            "IMPS": 0.2582781456953642,
+            "INTERNAL": 0.2781456953642384,
+            "NEFT": 0.24503311258278146,
+            "RTGS": 0.1456953642384106,
+            "UPI": 0.0728476821192053
+          },
+          "mean_amount": 53062.35258278146,
+          "transactions": 151
+        }
+      },
+      "receiver_concentration": {
+        "hhi": 0.0014901871387984788,
+        "top_1pct_account_transaction_share": 0.02965599051008304,
+        "top_5pct_account_transaction_share": 0.12158956109134045
+      },
+      "receiver_transactions_per_active_account": {
+        "active_accounts": 863,
+        "max": 6.0,
+        "mean": 1.9536500579374276,
+        "p50": 2.0,
+        "p90": 3.0,
+        "p95": 4.0,
+        "total_transactions": 1686
+      },
+      "sender_concentration": {
+        "hhi": 0.0015605453606492095,
+        "top_1pct_account_transaction_share": 0.033214709371293,
+        "top_5pct_account_transaction_share": 0.12514827995255043
+      },
+      "sender_receiver_pairs": {
+        "max_transactions_per_pair": 2,
+        "repeated_pair_share": 0.0005934718100890207,
+        "repeated_pairs": 1,
+        "transaction_share_on_repeated_pairs": 0.0011862396204033216,
+        "transactions_on_repeated_pairs": 2,
+        "unique_pairs": 1685
+      },
+      "sender_transactions_per_active_account": {
+        "active_accounts": 849,
+        "max": 7.0,
+        "mean": 1.9858657243816253,
+        "p50": 2.0,
+        "p90": 4.0,
+        "p95": 4.0,
+        "total_transactions": 1686
+      },
+      "transactions": 1686
+    }
+  },
+  "candidate_rows": 1686,
+  "categorical": {
+    "channel": {
+      "candidate": {
+        "count": 1686,
+        "counts": {
+          "IMPS": 432,
+          "INTERNAL": 437,
+          "NEFT": 385,
+          "RTGS": 217,
+          "UPI": 215
+        },
+        "proportions": {
+          "IMPS": 0.25622775800711745,
+          "INTERNAL": 0.25919335705812574,
+          "NEFT": 0.22835112692763937,
+          "RTGS": 0.12870699881376038,
+          "UPI": 0.12752075919335706
+        }
+      },
+      "reference": {
+        "count": 1686,
+        "counts": {
+          "IMPS": 406,
+          "INTERNAL": 428,
+          "NEFT": 451,
+          "RTGS": 227,
+          "UPI": 174
+        },
+        "proportions": {
+          "IMPS": 0.24080664294187426,
+          "INTERNAL": 0.2538552787663108,
+          "NEFT": 0.267497034400949,
+          "RTGS": 0.134638196915777,
+          "UPI": 0.10320284697508897
+        }
+      },
+      "total_variation_distance": 0.04507710557532624
+    },
+    "currency": {
+      "candidate": {
+        "count": 1686,
+        "counts": {
+          "INR": 1686
+        },
+        "proportions": {
+          "INR": 1.0
+        }
+      },
+      "reference": {
+        "count": 1686,
+        "counts": {
+          "INR": 1686
+        },
+        "proportions": {
+          "INR": 1.0
+        }
+      },
+      "total_variation_distance": 0.0
+    },
+    "receiver_account_type": {
+      "candidate": {
+        "count": 1686,
+        "counts": {
+          "CURRENT": 876,
+          "SAVINGS": 810
+        },
+        "proportions": {
+          "CURRENT": 0.5195729537366548,
+          "SAVINGS": 0.4804270462633452
+        }
+      },
+      "reference": {
+        "count": 1686,
+        "counts": {
+          "CURRENT": 846,
+          "SAVINGS": 840
+        },
+        "proportions": {
+          "CURRENT": 0.501779359430605,
+          "SAVINGS": 0.498220640569395
+        }
+      },
+      "total_variation_distance": 0.017793594306049793
+    },
+    "sender_account_type": {
+      "candidate": {
+        "count": 1686,
+        "counts": {
+          "CURRENT": 859,
+          "SAVINGS": 827
+        },
+        "proportions": {
+          "CURRENT": 0.5094899169632265,
+          "SAVINGS": 0.4905100830367734
+        }
+      },
+      "reference": {
+        "count": 1686,
+        "counts": {
+          "CURRENT": 858,
+          "SAVINGS": 828
+        },
+        "proportions": {
+          "CURRENT": 0.5088967971530249,
+          "SAVINGS": 0.49110320284697506
+        }
+      },
+      "total_variation_distance": 0.0005931198102016311
+    },
+    "transaction_type": {
+      "candidate": {
+        "count": 1686,
+        "counts": {
+          "TRANSFER": 1686
+        },
+        "proportions": {
+          "TRANSFER": 1.0
+        }
+      },
+      "reference": {
+        "count": 1686,
+        "counts": {
+          "TRANSFER": 1686
+        },
+        "proportions": {
+          "TRANSFER": 1.0
+        }
+      },
+      "total_variation_distance": 0.0
+    }
+  },
+  "cohort_metadata": {
+    "candidate": {
+      "aml_count": 0,
+      "event_time_schedule": "observed live transaction timestamps",
+      "feature_rows": 1686,
+      "fraud_count": 2,
+      "fraud_label_count": 2,
+      "generated_rows": 1686,
+      "generator_seed": 105,
+      "normal_count": 1684,
+      "shared_live_pre_window_history": true,
+      "source": "deterministic offline synthetic generator",
+      "window_end_utc_exclusive": "2026-12-01T10:05:45+00:00",
+      "window_seconds": 361.0,
+      "window_start_utc": "2026-12-01T09:59:44+00:00"
+    },
+    "feature_columns": [
+      "amount",
+      "log_amount",
+      "currency",
+      "transaction_type",
+      "channel",
+      "transaction_hour",
+      "day_of_week",
+      "sender_account_type",
+      "receiver_account_type",
+      "sender_txn_count_5m",
+      "sender_txn_count_15m",
+      "sender_txn_count_1h",
+      "sender_txn_count_24h",
+      "sender_amount_sum_24h",
+      "sender_unique_recipients_1h",
+      "sender_unique_recipients_24h",
+      "sender_max_recipient_txn_count_24h",
+      "sender_recipient_repeat_ratio_24h",
+      "receiver_txn_count_24h",
+      "sender_avg_amount_30d"
+    ],
+    "reference": {
+      "feature_rows": 1686,
+      "fraud_label_count": 2,
+      "source": "PostgreSQL completed ledger",
+      "window_end_utc_exclusive": "2026-12-01T10:05:45+00:00",
+      "window_seconds": 361.0,
+      "window_start_utc": "2026-12-01T09:59:44+00:00"
+    }
+  },
+  "interpretation": "Descriptive comparison only. When --align-event-times-to-live is used, candidate events are assigned the sorted timestamps observed in the live cohort and share its pre-window ledger history. This aligns global event-time density and rolling-window context, but does not align account selection, per-account behaviour, scenario composition, or transaction values. It is a diagnostic comparison, not proof of generator parity or grounds for retraining by itself.",
+  "numeric": {
+    "amount": {
+      "candidate": {
+        "count": 1686,
+        "max": 398840.0,
+        "mean": 52206.17217674971,
+        "min": 100.0,
+        "p50": 28039.0,
+        "p90": 138927.0,
+        "p95": 200000.0,
+        "stddev": 64810.308840879734,
+        "zero_rate": 0.0
+      },
+      "delta": {
+        "mean_absolute": -659.6741755634648,
+        "mean_relative": -0.01247826755987612,
+        "p50_absolute": 889.5,
+        "p50_relative": 0.03276303431002413,
+        "p90_absolute": -4275.5,
+        "p90_relative": -0.02985632234074126,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -1475.061101975749,
+        "stddev_relative": -0.022253192570960936,
+        "zero_rate_absolute": 0.0,
+        "zero_rate_relative": null
+      },
+      "reference": {
+        "count": 1686,
+        "max": 348918.0,
+        "mean": 52865.84635231317,
+        "min": 300.0,
+        "p50": 27149.5,
+        "p90": 143202.5,
+        "p95": 200000.0,
+        "stddev": 66285.36994285548,
+        "zero_rate": 0.0
+      }
+    },
+    "day_of_week": {
+      "candidate": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 1.0,
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.0,
+        "zero_rate": 0.0
+      },
+      "delta": {
+        "mean_absolute": 0.0,
+        "mean_relative": 0.0,
+        "p50_absolute": 0.0,
+        "p50_relative": 0.0,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": 0.0,
+        "stddev_relative": null,
+        "zero_rate_absolute": 0.0,
+        "zero_rate_relative": null
+      },
+      "reference": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 1.0,
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.0,
+        "zero_rate": 0.0
+      }
+    },
+    "log_amount": {
+      "candidate": {
+        "count": 1686,
+        "max": 12.896318120210672,
+        "mean": 10.172165455484503,
+        "min": 4.61512051684126,
+        "p50": 10.241386165299923,
+        "p90": 11.841710982850065,
+        "p95": 12.206077645517674,
+        "stddev": 1.2735206749109176,
+        "zero_rate": 0.0
+      },
+      "delta": {
+        "mean_absolute": -0.0045883277679621415,
+        "mean_relative": -0.0004508635922304611,
+        "p50_absolute": 0.03223549868244824,
+        "p50_relative": 0.0031575103292239485,
+        "p90_absolute": -0.030308580101765514,
+        "p90_relative": -0.0025529422303470044,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.007182749724034432,
+        "stddev_relative": -0.00560844110031312,
+        "zero_rate_absolute": 0.0,
+        "zero_rate_relative": null
+      },
+      "reference": {
+        "count": 1686,
+        "max": 12.762595082556576,
+        "mean": 10.176753783252465,
+        "min": 5.707110264748875,
+        "p50": 10.209150666617475,
+        "p90": 11.87201956295183,
+        "p95": 12.206077645517674,
+        "stddev": 1.280703424634952,
+        "zero_rate": 0.0
+      }
+    },
+    "receiver_txn_count_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 8.0,
+        "mean": 0.8380782918149466,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.115722686728469,
+        "zero_rate": 0.50355871886121
+      },
+      "delta": {
+        "mean_absolute": 0.08185053380782925,
+        "mean_relative": 0.10823529411764715,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": 0.1547988502367753,
+        "stddev_relative": 0.1610937770072825,
+        "zero_rate_absolute": -0.008303677342823224,
+        "zero_rate_relative": -0.016222479721900298
+      },
+      "reference": {
+        "count": 1686,
+        "max": 5.0,
+        "mean": 0.7562277580071174,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 0.9609238364916938,
+        "zero_rate": 0.5118623962040332
+      }
+    },
+    "sender_amount_sum_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 579498.0,
+        "mean": 43613.82384341637,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 147670.5,
+        "p95": 237039.5,
+        "stddev": 83948.9242598756,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": 2528.3765183867145,
+        "mean_relative": 0.061539466721259296,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 18146.0,
+        "p90_relative": 0.14009704727677003,
+        "p95_absolute": 11441.0,
+        "p95_relative": 0.0507139896763498,
+        "stddev_absolute": 1202.2726107557974,
+        "stddev_relative": 0.014529562064383378,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 737976.0,
+        "mean": 41085.44732502966,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 129524.5,
+        "p95": 225598.5,
+        "stddev": 82746.6516491198,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_avg_amount_30d": {
+      "candidate": {
+        "count": 1686,
+        "max": 349941.0,
+        "mean": 26410.704498813757,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 84833.75,
+        "p95": 130242.75,
+        "stddev": 49481.80938920968,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": 2035.6568149466148,
+        "mean_relative": 0.083513962366274,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 7365.25,
+        "p90_relative": 0.0950741269031929,
+        "p95_absolute": 15244.5,
+        "p95_relative": 0.13256288682653866,
+        "stddev_absolute": 5019.2974692058415,
+        "stddev_relative": 0.11288830190782906,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 324266.0,
+        "mean": 24375.047683867142,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 77468.5,
+        "p95": 114998.25,
+        "stddev": 44462.51192000384,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_max_recipient_txn_count_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 0.49228944246737844,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.49994054376749253,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.004151838671411612,
+        "mean_relative": -0.008363201911588982,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -4.679159218123896e-05,
+        "stddev_relative": -9.35855548172609e-05,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 0.49644128113879005,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.49998733535967377,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_recipient_repeat_ratio_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 0.37296362198497435,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.43028177184764704,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.0032325029655990156,
+        "mean_relative": -0.008592600378389647,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.00025273371557549273,
+        "stddev_relative": -0.000587023135915362,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 1.0,
+        "mean": 0.37619612495057336,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "stddev": 0.43053450556322254,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_txn_count_15m": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8090154211150652,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0391228865864084,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.006524317912218303,
+        "mean_relative": -0.008000000000000042,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.004877330106109579,
+        "stddev_relative": -0.004671771162616592,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8155397390272835,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.044000216692518,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_txn_count_1h": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8090154211150652,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0391228865864084,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.006524317912218303,
+        "mean_relative": -0.008000000000000042,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.004877330106109579,
+        "stddev_relative": -0.004671771162616592,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8155397390272835,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.044000216692518,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_txn_count_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8090154211150652,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0391228865864084,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.006524317912218303,
+        "mean_relative": -0.008000000000000042,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.004877330106109579,
+        "stddev_relative": -0.004671771162616592,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8155397390272835,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.044000216692518,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_txn_count_5m": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.7876631079478055,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0211242706857282,
+        "zero_rate": 0.5154211150652431
+      },
+      "delta": {
+        "mean_absolute": 0.0005931198102017143,
+        "mean_relative": 0.0007535795026375964,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": 0.016225792033762954,
+        "stddev_relative": 0.016146697779390873,
+        "zero_rate_absolute": 0.004744958481613271,
+        "zero_rate_relative": 0.009291521486643408
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.7870699881376038,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0048984786519652,
+        "zero_rate": 0.5106761565836299
+      }
+    },
+    "sender_unique_recipients_1h": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8090154211150652,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0391228865864084,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.006524317912218303,
+        "mean_relative": -0.008000000000000042,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.004877330106109579,
+        "stddev_relative": -0.004671771162616592,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8155397390272835,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.044000216692518,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "sender_unique_recipients_24h": {
+      "candidate": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8090154211150652,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.0391228865864084,
+        "zero_rate": 0.5077105575326216
+      },
+      "delta": {
+        "mean_absolute": -0.006524317912218303,
+        "mean_relative": -0.008000000000000042,
+        "p50_absolute": 0.0,
+        "p50_relative": null,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": -0.004877330106109579,
+        "stddev_relative": -0.004671771162616592,
+        "zero_rate_absolute": 0.004151838671411667,
+        "zero_rate_relative": 0.008244994110718577
+      },
+      "reference": {
+        "count": 1686,
+        "max": 6.0,
+        "mean": 0.8155397390272835,
+        "min": 0.0,
+        "p50": 0.0,
+        "p90": 2.0,
+        "p95": 3.0,
+        "stddev": 1.044000216692518,
+        "zero_rate": 0.50355871886121
+      }
+    },
+    "transaction_hour": {
+      "candidate": {
+        "count": 1686,
+        "max": 10.0,
+        "mean": 9.958481613285883,
+        "min": 9.0,
+        "p50": 10.0,
+        "p90": 10.0,
+        "p95": 10.0,
+        "stddev": 0.1994858648595768,
+        "zero_rate": 0.0
+      },
+      "delta": {
+        "mean_absolute": 0.0,
+        "mean_relative": 0.0,
+        "p50_absolute": 0.0,
+        "p50_relative": 0.0,
+        "p90_absolute": 0.0,
+        "p90_relative": 0.0,
+        "p95_absolute": 0.0,
+        "p95_relative": 0.0,
+        "stddev_absolute": 0.0,
+        "stddev_relative": 0.0,
+        "zero_rate_absolute": 0.0,
+        "zero_rate_relative": null
+      },
+      "reference": {
+        "count": 1686,
+        "max": 10.0,
+        "mean": 9.958481613285883,
+        "min": 9.0,
+        "p50": 10.0,
+        "p90": 10.0,
+        "p95": 10.0,
+        "stddev": 0.1994858648595768,
+        "zero_rate": 0.0
+      }
+    }
+  },
+  "reference_rows": 1686
+}
