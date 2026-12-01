@@ -93,8 +93,10 @@ def test_generator_rejects_invalid_counts_and_small_registry() -> None:
     else:
         raise AssertionError("Expected ValueError for negative count")
 
-    with pytest.raises(ValueError, match="at least 3"):
+    with pytest.raises(ValueError, match="at least 4"):
         generate_transactions(registry, aml_count=2)
+    with pytest.raises(ValueError, match="at least 4"):
+        generate_transactions(registry, aml_count=3)
 
     small_registry = build_registry(customer_count=1)
     with __import__("pytest").raises(ValueError, match="at least two accounts"):
