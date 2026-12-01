@@ -348,3 +348,95 @@ def test_existing_inbox_without_prediction_is_scored_on_replay(session_factory):
     assert replay == "predicted_existing_inbox"
     assert row_count(session_factory, FraudEventInboxRow) == 1
     assert row_count(session_factory, FraudPredictionRow) == 1
+
+
+
+def test_offline_and_live_features_match_for_rich_completed_history(session_factory):
+    """The same committed ledger history must yield identical 20 model inputs."""
+    payload = seed_ledger(session_factory)
+    target = datetime.fromisoformat(payload["transaction"]["timestamp"])
+    account_types = {
+        "ACC00000001": "SAVINGS",
+        "ACC00000002": "CURRENT",
+        "ACC00000003": "SAVINGS",
+    }
+    history_specs = [
+        # Open-window boundaries must be excluded by both paths.
+        ("TXN-BOUNDARY-30D", target - timedelta(days=30), "ACC00000001", "ACC00000003", "5.00"),
+        ("TXN-PRIOR-29D", target - timedelta(days=29), "ACC00000001", "ACC00000003", "60.00"),
+        ("TXN-BOUNDARY-24H", target - timedelta(hours=24), "ACC00000001", "ACC00000003", "50.00"),
+        ("TXN-PRIOR-1H", target - timedelta(hours=1), "ACC00000001", "ACC00000003", "40.00"),
+        ("TXN-BOUNDARY-15M", target - timedelta(minutes=15), "ACC00000001", "ACC00000003", "30.00"),
+        ("TXN-BOUNDARY-5M", target - timedelta(minutes=5), "ACC00000001", "ACC00000003", "20.00"),
+        ("TXN-PRIOR-4M", target - timedelta(minutes=4), "ACC00000001", "ACC00000003", "10.00"),
+        # Incoming history for the current receiver.
+        ("TXN-IN-23H", target - timedelta(hours=23), "ACC00000003", "ACC00000002", "75.00"),
+        # Same-time activity must not leak into the target feature vector.
+        ("TXN-SAME-TIME", target, "ACC00000001", "ACC00000003", "999.00"),
+    ]
+
+    offline_records = []
+    with session_factory.begin() as session:
+        for transaction_id, timestamp, sender_id, receiver_id, amount in history_specs:
+            session.add(TransactionRow(
+                transaction_id=transaction_id,
+                sender_account_id=sender_id,
+                receiver_account_id=receiver_id,
+                amount=Decimal(amount),
+                currency="INR",
+                transaction_type="TRANSFER",
+                channel="UPI",
+                status="COMPLETED",
+                timestamp=timestamp,
+                is_fraud=False,
+                is_aml_suspicious=False,
+            ))
+            offline_records.append({
+                "transaction_id": transaction_id,
+                "sender_account_id": sender_id,
+                "receiver_account_id": receiver_id,
+                "amount": Decimal(amount),
+                "currency": "INR",
+                "transaction_type": "TRANSFER",
+                "channel": "UPI",
+                "timestamp": timestamp,
+                "sender_account_type": account_types[sender_id],
+                "receiver_account_type": account_types[receiver_id],
+                "is_fraud": False,
+            })
+
+    # Include the exact target record in the offline cohort.
+    offline_records.append({
+        "transaction_id": "TXN-CURRENT-001",
+        "sender_account_id": "ACC00000001",
+        "receiver_account_id": "ACC00000002",
+        "amount": Decimal("125.50"),
+        "currency": "INR",
+        "transaction_type": "TRANSFER",
+        "channel": "UPI",
+        "timestamp": target,
+        "sender_account_type": "SAVINGS",
+        "receiver_account_type": "CURRENT",
+        "is_fraud": True,
+    })
+
+    event = TransactionCreatedEvent.model_validate(payload)
+    with session_factory() as session:
+        live_features = build_online_fraud_features(session, event)
+
+    ordered_records = sorted(
+        offline_records,
+        key=lambda item: (item["timestamp"], item["transaction_id"]),
+    )
+    offline_rows = build_fraud_feature_rows(ordered_records)
+    offline_by_id = {
+        record["transaction_id"]: row
+        for record, row in zip(ordered_records, offline_rows)
+    }
+    offline_features = {
+        column: offline_by_id["TXN-CURRENT-001"][column]
+        for column in FEATURE_COLUMNS
+    }
+
+    assert live_features == offline_features
+    assert tuple(live_features) == FEATURE_COLUMNS
