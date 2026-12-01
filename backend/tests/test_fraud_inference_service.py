@@ -361,6 +361,9 @@ def test_offline_and_live_features_match_for_rich_completed_history(session_fact
         "ACC00000003": "SAVINGS",
     }
     history_specs = [
+        # Existing fixture history is also represented in the offline cohort.
+        ("TXN-PRIOR-001", target - timedelta(minutes=8), "ACC00000001", "ACC00000003", "50.00"),
+        ("TXN-PRIOR-IN-001", target - timedelta(minutes=4), "ACC00000003", "ACC00000002", "25.00"),
         # Open-window boundaries must be excluded by both paths.
         ("TXN-BOUNDARY-30D", target - timedelta(days=30), "ACC00000001", "ACC00000003", "5.00"),
         ("TXN-PRIOR-29D", target - timedelta(days=29), "ACC00000001", "ACC00000003", "60.00"),
