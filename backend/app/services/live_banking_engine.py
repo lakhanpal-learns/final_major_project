@@ -1,15 +1,15 @@
 """Continuous synthetic transfer engine with controlled anomaly injection.
 
 Fraud ground truth is injected as two adjacent labelled transfers per
-2,000 successful transactions. Each pair shares a sender and expresses one
-of the offline generator's six fraud behaviour families. AML injection remains
-one four-edge FAN_IN scenario per 3,000 successful transactions.
+2,000 successful transactions. AML motifs rotate across the five offline
+typologies, with one four-edge scenario per 3,000 successful transactions.
+Normal traffic also includes three-edge fan-in/fan-out hard negatives.
 
 Ground-truth labels are persisted in PostgreSQL and omitted from Kafka events.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_DOWN
 import math
 import random
@@ -227,7 +227,6 @@ class LiveBankingEngine:
             is_fraud = _is_fraud_slot(sequence)
             timestamp = datetime.now(timezone.utc)
             if self._last_event_timestamp is not None and timestamp <= self._last_event_timestamp:
-                from datetime import timedelta
                 timestamp = self._last_event_timestamp + timedelta(microseconds=1)
             fraud_scenario = None
 
