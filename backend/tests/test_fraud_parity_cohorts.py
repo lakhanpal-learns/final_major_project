@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from app.services.fraud_parity_cohorts import (
+    align_records_to_event_times,
     build_feature_cohort,
     transaction_to_fraud_record,
 )
@@ -65,3 +66,19 @@ def test_transaction_conversion_requires_both_account_types():
 
     with pytest.raises(ValueError, match="Unknown account type"):
         transaction_to_fraud_record(Transaction(), {"A": "SAVINGS"})
+
+
+def test_align_records_to_event_times_uses_sorted_observed_schedule():
+    first = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    later = first + timedelta(seconds=2)
+    records = [_record("b", later), _record("a", first)]
+    aligned = align_records_to_event_times(records, [later, first])
+
+    assert [row["transaction_id"] for row in aligned] == ["a", "b"]
+    assert [row["timestamp"] for row in aligned] == [first, later]
+
+
+def test_align_records_to_event_times_rejects_count_mismatch():
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="count must equal"):
+        align_records_to_event_times([_record("a", now)], [])
