@@ -32,7 +32,7 @@ class BankingRegistry:
         return next((item for item in self.accounts if item.account_id == account_id), None)
 
 
-def build_registry(customer_count: int = 100, seed: int = 42) -> BankingRegistry:
+def build_registry(customer_count: int = 1_000, seed: int = 42) -> BankingRegistry:
     """Build repeatable synthetic customers and accounts.
 
     Every customer receives one account; every tenth customer receives a second
