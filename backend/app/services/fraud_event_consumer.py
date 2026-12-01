@@ -37,6 +37,7 @@ def create_fraud_kafka_consumer(
     consumer = KafkaConsumer(
         topic,
         bootstrap_servers=servers.split(","),
+        api_version=(3, 9, 0),
         group_id=group_id,
         enable_auto_commit=False,
         auto_offset_reset="earliest",
