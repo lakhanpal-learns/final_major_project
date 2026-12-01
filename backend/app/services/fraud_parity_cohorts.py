@@ -41,6 +41,31 @@ def transaction_to_fraud_record(transaction, account_types: Mapping[str, str]) -
     }
 
 
+def align_records_to_event_times(
+    records: Sequence[Mapping],
+    event_times: Sequence[datetime],
+) -> list[dict]:
+    """Assign an observed, ordered event-time schedule to generated records.
+
+    This aligns global event-time density; it does not align account selection,
+    scenario composition, or per-account behaviour.
+    """
+    if len(records) != len(event_times):
+        raise ValueError(
+            "Generated record count must equal observed event-time count "
+            f"({len(records)} != {len(event_times)})."
+        )
+    ordered_records = sorted(
+        records,
+        key=lambda row: (_utc(row["timestamp"]), str(row["transaction_id"])),
+    )
+    ordered_times = sorted(_utc(value) for value in event_times)
+    return [
+        {**dict(record), "timestamp": timestamp}
+        for record, timestamp in zip(ordered_records, ordered_times)
+    ]
+
+
 def build_feature_cohort(
     records: Sequence[Mapping],
     start: datetime,
@@ -67,17 +92,12 @@ def build_feature_cohort(
     ]
 
 
-def load_live_feature_cohort(
+def load_live_feature_records(
     session: Session,
     start: datetime,
     end: datetime,
 ) -> list[dict]:
-    """Load live ledger history and build online-contract features for a window.
-
-    Includes up to 30 days before start so the 30-day average feature has
-    proper context. Only COMPLETED transactions are eligible, matching online
-    inference history acquisition.
-    """
+    """Load completed ledger records in [start - 30d, end), with account types."""
     start_utc = _utc(start)
     end_utc = _utc(end)
     if start_utc >= end_utc:
@@ -101,9 +121,8 @@ def load_live_feature_cohort(
         .order_by(TransactionRow.timestamp, TransactionRow.transaction_id)
     )
     rows = session.execute(statement).all()
-    records = []
-    for transaction, sender_type, receiver_type in rows:
-        records.append({
+    return [
+        {
             "transaction_id": transaction.transaction_id,
             "sender_account_id": transaction.sender_account_id,
             "receiver_account_id": transaction.receiver_account_id,
@@ -115,5 +134,16 @@ def load_live_feature_cohort(
             "sender_account_type": sender_type,
             "receiver_account_type": receiver_type,
             "is_fraud": bool(transaction.is_fraud),
-        })
-    return build_feature_cohort(records, start_utc, end_utc)
+        }
+        for transaction, sender_type, receiver_type in rows
+    ]
+
+
+def load_live_feature_cohort(
+    session: Session,
+    start: datetime,
+    end: datetime,
+) -> list[dict]:
+    """Load live ledger history and build online-contract features for a window."""
+    records = load_live_feature_records(session, start, end)
+    return build_feature_cohort(records, start, end)
