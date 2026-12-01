@@ -86,3 +86,10 @@ After preparing the Task 11 dataset, run from this directory:
 The trainer uses the existing chronological partitions without shuffling: it fits on train, selects a decision threshold using validation F1 (ties prefer higher precision), then evaluates the frozen threshold on test. It one-hot encodes categorical features and passes numeric features through to a Random Forest. The default output is `models/fraud/fraud_random_forest.joblib` and `models/fraud/fraud_model_metrics.json`.
 
 The report includes precision, recall, F1, average precision (PR-AUC), ROC-AUC and confusion matrix. The model and metrics are generated local artifacts and are not committed. This is a synthetic-data baseline only; its metrics do not establish real-bank performance or production readiness. See `documentation/phase-01/task-12-fraud-random-forest-training.md`.
+
+
+## Normal hard-negative generator parity
+
+Offline and live normal hard-negative motifs use one hub and three distinct counterpart accounts. The offline generator samples the four accounts without replacement, matching the live engine. The three-edge cadence and alternating fan-in/fan-out direction are unchanged. This correction does not modify fraud generation or AML V3 rules.
+
+See [Normal Hard-Negative Generator Parity](../documentation/phase-01/normal-hard-negative-parity.md) for the design rationale, scope, validation commands and interpretation limits.

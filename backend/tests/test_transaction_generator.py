@@ -165,3 +165,24 @@ def test_repeated_beneficiary_fraud_scenario_reuses_a_recipient() -> None:
 
     assert any(len(set(recipients)) == 1 and len(recipients) >= 2
                for recipients in repeated_senders.values())
+
+
+def test_normal_hard_negative_fan_out_uses_three_distinct_receivers() -> None:
+    registry = build_registry(customer_count=12, seed=17)
+    transactions = generate_transactions(
+        registry, normal_count=23, fraud_count=0, aml_count=0, seed=18
+    )
+
+    # The second 20-transaction block (indices 20-22) is a fan-out motif.
+    fan_out_candidates = {}
+    for item in transactions:
+        if item.timestamp.second == 0 and item.timestamp.microsecond == 0:
+            fan_out_candidates.setdefault(item.sender_account_id, []).append(
+                (item.receiver_account_id, item.timestamp)
+            )
+
+    assert any(
+        len({receiver for receiver, _ in edges}) >= 3
+        and len({timestamp for _, timestamp in edges}) >= 3
+        for edges in fan_out_candidates.values()
+    )

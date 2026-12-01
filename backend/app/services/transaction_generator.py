@@ -282,19 +282,26 @@ def generate_transactions(
     # Normal activity: profile-influenced amounts, channels and active hours.
     # High-value and legitimate fan-in/fan-out lookalikes are hard negatives.
     normal_hub: str | None = None
+    normal_group_other_ids: tuple[str, str, str] | None = None
     normal_group_time: datetime | None = None
     normal_group_is_fan_in = True
     for index in range(normal_count):
         group_offset = index % 20
         if group_offset < 3:
             if group_offset == 0:
-                normal_hub = rng.choice(account_ids)
+                chosen = rng.sample(account_ids, 4)
+                normal_hub = chosen[0]
+                normal_group_other_ids = tuple(chosen[1:])
                 normal_group_time = base_time + timedelta(
                     days=rng.randrange(30), hours=rng.randrange(24), minutes=rng.randrange(60)
                 )
                 normal_group_is_fan_in = (index // 20) % 2 == 0
-            assert normal_hub is not None and normal_group_time is not None
-            other = rng.choice([item for item in account_ids if item != normal_hub])
+            assert (
+                normal_hub is not None
+                and normal_group_other_ids is not None
+                and normal_group_time is not None
+            )
+            other = normal_group_other_ids[group_offset]
             if normal_group_is_fan_in:
                 sender_id, receiver_id = other, normal_hub
             else:
