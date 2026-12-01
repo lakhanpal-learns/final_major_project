@@ -9,7 +9,11 @@ from sqlalchemy.pool import StaticPool
 from app.db.database import create_schema
 from app.db.repository import save_registry
 from app.db.tables import AccountRow, OutboxEventRow, TransactionRow
-from app.services.live_banking_engine import LiveBankingEngine
+from app.services.live_banking_engine import (
+    LiveBankingEngine,
+    _FRAUD_SCENARIOS,
+    _is_fraud_slot,
+)
 from app.services.registry import build_registry
 
 
@@ -45,6 +49,7 @@ def test_live_transfer_persists_event_and_updates_both_balances(session_factory)
         assert transaction is not None
         sender = session.get(AccountRow, transaction.sender_account_id)
         receiver = session.get(AccountRow, transaction.receiver_account_id)
+        assert transaction.status == "COMPLETED"
         assert transaction.sender_balance_before == before[sender.account_id]
         assert transaction.sender_balance_after == sender.balance
         assert transaction.receiver_balance_after == receiver.balance
@@ -70,24 +75,65 @@ def test_engine_start_pause_resume_stop(session_factory):
     assert result["state"] == "stopped"
 
 
-def test_live_generator_injects_two_fraud_transfers_per_2000_window(session_factory):
+def test_fraud_slots_are_exactly_two_per_2000_transactions():
+    slots = [sequence for sequence in range(1, 2001) if _is_fraud_slot(sequence)]
+    assert slots == [1000, 1001]
+
+
+def test_live_generator_injects_a_two_event_high_value_scenario_pair(session_factory):
     engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=21)
     engine._generated = 999
 
-    transaction_id = engine.generate_one()
+    transaction_ids = [engine.generate_one(), engine.generate_one()]
 
     with session_factory() as session:
-        transaction = session.get(TransactionRow, transaction_id)
-        assert transaction is not None
-        assert transaction.is_fraud is True
-        assert transaction.is_aml_suspicious is False
-        assert transaction.fraud_scenario == "CONTROLLED_HIGH_VALUE_TRANSFER"
-        assert transaction.aml_typology is None
-        outbox = session.query(OutboxEventRow).filter_by(aggregate_id=transaction_id).one()
+        rows = [session.get(TransactionRow, item) for item in transaction_ids]
+        assert all(row is not None for row in rows)
+        assert all(row.is_fraud is True for row in rows)
+        assert all(row.is_aml_suspicious is False for row in rows)
+        assert all(row.fraud_scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION" for row in rows)
+        assert len({row.sender_account_id for row in rows}) == 1
+        assert all(row.amount >= Decimal("20000") for row in rows)
+        outbox = session.query(OutboxEventRow).filter_by(aggregate_id=transaction_ids[0]).one()
         assert "is_fraud" not in outbox.payload["transaction"]
         assert "is_aml_suspicious" not in outbox.payload["transaction"]
-    assert engine.status()["generated_fraud_transactions"] == 1
-    assert engine.status()["generated_transactions"] == 1000
+    assert engine.status()["generated_fraud_transactions"] == 2
+    assert engine.status()["generated_transactions"] == 1001
+    assert engine.status()["generated_fraud_scenarios"]["HIGH_VALUE_BEHAVIORAL_DEVIATION"] == 2
+
+
+@pytest.mark.parametrize("scenario", _FRAUD_SCENARIOS)
+def test_live_generator_builds_each_offline_fraud_behaviour_family(session_factory, scenario):
+    scenario_index = _FRAUD_SCENARIOS.index(scenario)
+    engine = LiveBankingEngine(session_factory, transactions_per_second=10, seed=31)
+    engine._generated = 999 + scenario_index * 2000
+
+    transaction_ids = [engine.generate_one(), engine.generate_one()]
+
+    with session_factory() as session:
+        rows = [session.get(TransactionRow, item) for item in transaction_ids]
+        assert all(row is not None for row in rows)
+        assert all(row.is_fraud is True for row in rows)
+        assert {row.fraud_scenario for row in rows} == {scenario}
+        assert len({row.sender_account_id for row in rows}) == 1
+        assert all(row.status == "COMPLETED" for row in rows)
+
+        if scenario == "REPEATED_BENEFICIARY_BURST":
+            assert rows[0].receiver_account_id == rows[1].receiver_account_id
+        elif scenario == "MULTI_RECIPIENT_BURST":
+            assert rows[0].receiver_account_id != rows[1].receiver_account_id
+        elif scenario == "LOW_VALUE_HIGH_VELOCITY":
+            assert all(row.amount <= Decimal("2000") for row in rows)
+        elif scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
+            assert all(row.amount >= Decimal("20000") for row in rows)
+        elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
+            profile = engine._behavior_profiles[rows[0].sender_account_id]
+            assert all(row.channel not in profile.channels for row in rows)
+        elif scenario == "RAPID_REPEATED_TRANSFERS":
+            elapsed = abs((rows[1].timestamp - rows[0].timestamp).total_seconds())
+            assert elapsed < 60
+
+    assert engine.status()["generated_fraud_transactions"] == 2
 
 
 def test_live_generator_injects_one_four_edge_aml_fan_in_per_3000(session_factory):
