@@ -31,7 +31,7 @@ def test_audit_reports_all_four_independent_label_combinations() -> None:
 
 def test_audit_rejects_inconsistent_label_metadata() -> None:
     registry = build_registry(customer_count=10)
-    transactions = generate_transactions(registry, 5, 3, 3, seed=103)
+    transactions = generate_transactions(registry, 5, 3, 4, seed=103)
     normal_event = next(item for item in transactions if not item.is_fraud)
     corrupted = normal_event.model_copy(update={"fraud_scenario": "FALSE_METADATA"})
     altered = [
