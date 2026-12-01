@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import json
-import math
 import os
 from pathlib import Path
 from typing import Any
@@ -18,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.db.tables import AccountRow, FraudPredictionRow, TransactionRow
 from app.models.events import TransactionCreatedEvent
-from app.services.fraud_features import FEATURE_COLUMNS
+from app.services.fraud_features import FEATURE_COLUMNS, build_fraud_feature_row
 
 
 def _utc(value: datetime) -> datetime:
@@ -31,7 +29,7 @@ def build_online_fraud_features(
     session: Session,
     event: TransactionCreatedEvent,
 ) -> dict[str, Any]:
-    """Build the offline feature contract from strictly earlier ledger events.
+    """Build the canonical offline feature contract from the committed ledger.
 
     The transaction must already exist in the canonical ledger because Kafka
     events are published from the transactional outbox after ledger commit.
@@ -85,58 +83,21 @@ def build_online_fraud_features(
         .order_by(TransactionRow.timestamp, TransactionRow.transaction_id)
     ).all()
 
-    prior_5m = []
-    prior_15m = []
-    prior_1h = []
-    prior_24h = []
-    prior_30d = []
-    for row in history_30d:
-        row_time = _utc(row.timestamp)
-        if target_time - timedelta(minutes=5) < row_time < target_time:
-            prior_5m.append(row)
-        if target_time - timedelta(minutes=15) < row_time < target_time:
-            prior_15m.append(row)
-        if target_time - timedelta(hours=1) < row_time < target_time:
-            prior_1h.append(row)
-        if target_time - timedelta(hours=24) < row_time < target_time:
-            prior_24h.append(row)
-        if target_time - timedelta(days=30) < row_time < target_time:
-            prior_30d.append(row)
-
-    recipient_counts = Counter(row.receiver_account_id for row in prior_24h)
-    max_recipient_count = max(recipient_counts.values(), default=0)
-    amount = float(tx.amount)
-
-    features = {
-        "amount": amount,
-        "log_amount": math.log1p(amount),
+    record = {
+        "amount": tx.amount,
         "currency": tx.currency,
         "transaction_type": tx.transaction_type,
         "channel": tx.channel,
-        "transaction_hour": target_time.hour,
-        "day_of_week": target_time.weekday(),
+        "timestamp": tx.timestamp,
         "sender_account_type": sender.account_type,
         "receiver_account_type": receiver.account_type,
-        "sender_txn_count_5m": len(prior_5m),
-        "sender_txn_count_15m": len(prior_15m),
-        "sender_txn_count_1h": len(prior_1h),
-        "sender_txn_count_24h": len(prior_24h),
-        "sender_amount_sum_24h": sum(float(row.amount) for row in prior_24h),
-        "sender_unique_recipients_1h": len({row.receiver_account_id for row in prior_1h}),
-        "sender_unique_recipients_24h": len(recipient_counts),
-        "sender_max_recipient_txn_count_24h": max_recipient_count,
-        "sender_recipient_repeat_ratio_24h": (
-            max_recipient_count / len(prior_24h) if prior_24h else 0.0
-        ),
-        "receiver_txn_count_24h": len(incoming_24h),
-        "sender_avg_amount_30d": (
-            sum(float(row.amount) for row in prior_30d) / len(prior_30d)
-            if prior_30d else 0.0
-        ),
     }
-    if tuple(features) != FEATURE_COLUMNS:
-        raise RuntimeError("Online fraud feature order does not match FEATURE_COLUMNS.")
-    return features
+    prior_outgoing = [
+        (_utc(row.timestamp), float(row.amount), str(row.receiver_account_id))
+        for row in history_30d
+    ]
+    prior_incoming = [_utc(row.timestamp) for row in incoming_24h]
+    return build_fraud_feature_row(record, prior_outgoing, prior_incoming)
 
 
 class FraudInferenceService:
