@@ -125,7 +125,7 @@ def prepare_fraud_dataset_from_csv(input_dir: str | Path) -> tuple[list[dict], d
     summary["source_parameters"] = source_metadata.get("parameters", {})
     summary["source_counts"] = source_metadata.get("counts", {})
     summary["excluded_columns"] = [
-        "transaction_id", "sender_account_id", "receiver_account_id",
+        "transaction_id", "sender_account_id", "receiver_account_id", "status",
         "is_aml_suspicious", "fraud_scenario", "aml_typology",
         "sender_balance_before", "sender_balance_after",
         "receiver_balance_before", "receiver_balance_after",
@@ -134,7 +134,7 @@ def prepare_fraud_dataset_from_csv(input_dir: str | Path) -> tuple[list[dict], d
 
 
 def load_seed_cohort_records(session: Session) -> list[dict]:
-    """Load labelled seed transactions, excluding live transactions with outbox rows."""
+    """Load completed labelled seed transactions, excluding live and non-completed rows."""
     has_outbox = exists(
         select(OutboxEventRow.event_id).where(
             OutboxEventRow.aggregate_id == TransactionRow.transaction_id
