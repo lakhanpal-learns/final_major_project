@@ -15,7 +15,7 @@ def test_numeric_summary_reports_quantiles_and_zero_rate():
     assert summary["count"] == 4
     assert summary["mean"] == 15
     assert summary["p50"] == 15
-    assert summary["p90"] == 27
+    assert summary["p90"] == pytest.approx(27)
     assert summary["zero_rate"] == 0.25
 
 
