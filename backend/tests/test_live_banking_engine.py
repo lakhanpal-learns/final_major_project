@@ -129,6 +129,8 @@ def test_live_generator_builds_each_offline_fraud_behaviour_family(session_facto
         elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
             profile = engine._behavior_profiles[rows[0].sender_account_id]
             assert all(row.channel not in profile.channels for row in rows)
+            hour_distance = abs((rows[0].timestamp.hour - profile.active_hour + 12) % 24 - 12)
+            assert hour_distance > 4
         elif scenario == "RAPID_REPEATED_TRANSFERS":
             elapsed = abs((rows[1].timestamp - rows[0].timestamp).total_seconds())
             assert elapsed < 60
