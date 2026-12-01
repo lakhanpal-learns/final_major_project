@@ -142,3 +142,13 @@ The first implementation slice is committed on `feature/fraud-v3-live-parity`:
 
 **Still open:** Full fraud scenario-spec sharing; offline/live event-time density parity; end-to-end Kafka consumer validation on a generated live stream; achieved-TPS profiling/fix; full regression suite; and only then fraud V3 retraining/evaluation.
 
+### 11.1 Fraud scenario sharing progress
+
+- Added shared `_build_fraud_recipients()` for beneficiary reuse versus multi-recipient selection.
+- Added shared `_fraud_transfer_values()` for scenario-specific amount and channel sampling.
+- Offline fraud generation and the live engine now call these same helpers for all six named fraud families.
+- Existing live schedule remains two fraud-labelled events per 2,000 successful events; offline group sizes remain scenario-enriched and may be larger. Therefore this is shared scenario semantics, not yet identical group-size or temporal-distribution parity.
+- The next parity slice must address event-time density and group-size alignment without misrepresenting synthetic event time as real arrival time.
+
+**Verification status:** The previous focused suite passed (45 tests) before this fraud-sharing change. This new change is committed but still needs local focused tests and full regression.
+
