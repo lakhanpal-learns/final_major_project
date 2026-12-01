@@ -131,6 +131,8 @@ def _build_fraud_recipients(
     rng: random.Random,
 ) -> list[str]:
     """Select the recipient pattern for a fraud group, shared by offline/live paths."""
+    if scenario not in _FRAUD_SCENARIOS:
+        raise ValueError(f"unsupported fraud scenario: {scenario}")
     available = [account_id for account_id in account_ids if account_id != sender_id]
     if not available:
         raise ValueError("fraud scenarios require at least two accounts")
@@ -359,7 +361,6 @@ def generate_transactions(
         scenario = _FRAUD_SCENARIOS[fraud_group_number % len(_FRAUD_SCENARIOS)]
         fraud_group_number += 1
         sender = rng.choice(account_ids)
-        available_recipients = [item for item in account_ids if item != sender]
         recipients = _build_fraud_recipients(
             scenario, sender, account_ids, group_size, rng
         )
