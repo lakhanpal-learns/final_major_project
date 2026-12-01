@@ -1,14 +1,17 @@
 """Continuous synthetic transfer engine with controlled anomaly injection.
 
-Generation ratios are based on successful transactions in this engine process:
-two fraud-labelled transfers per 2,000 transactions, and one four-transfer
-AML fan-in scenario per 3,000 transactions. Ground-truth labels are persisted
-in the ledger but deliberately excluded from Kafka inference event payloads.
+Fraud ground truth is injected as two adjacent labelled transfers per
+2,000 successful transactions. Each pair shares a sender and expresses one
+of the offline generator's six fraud behaviour families. AML injection remains
+one four-edge FAN_IN scenario per 3,000 successful transactions.
+
+Ground-truth labels are persisted in PostgreSQL and omitted from Kafka events.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_DOWN
+import math
 import random
 import threading
 import uuid
@@ -18,11 +21,24 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db.repository import persist_live_transfer
 from app.db.tables import AccountRow
+from app.services.transaction_generator import (
+    _CHANNELS,
+    _FRAUD_SCENARIOS,
+    _profile_accounts,
+)
 
 
 def _is_fraud_slot(sequence: int) -> bool:
-    """Place two isolated fraud events in each 2,000-transaction window."""
-    return sequence > 0 and sequence % 1000 == 0
+    """Reserve two adjacent fraud events in each 2,000-transaction window."""
+    return sequence > 0 and sequence % 2000 in (1000, 1001)
+
+
+def _fraud_scenario_for_sequence(sequence: int) -> str:
+    """Rotate through the six offline fraud families once per 2,000-event block."""
+    if not _is_fraud_slot(sequence):
+        raise ValueError("sequence is not a fraud injection slot")
+    block = (sequence - 1000) // 2000
+    return _FRAUD_SCENARIOS[block % len(_FRAUD_SCENARIOS)]
 
 
 def _aml_slot(sequence: int) -> int | None:
@@ -55,9 +71,13 @@ class LiveBankingEngine:
         self._state = "stopped"
         self._generated = 0
         self._fraud_injected = 0
+        self._fraud_scenario_counts = {name: 0 for name in _FRAUD_SCENARIOS}
+        self._fraud_scenario_accounts: tuple[str, tuple[str, str]] | None = None
+        self._fraud_scenario_name: str | None = None
         self._aml_injected = 0
         self._aml_scenarios = 0
         self._aml_scenario_accounts: tuple[list[str], str] | None = None
+        self._behavior_profiles: dict[str, object] | None = None
         self._last_error: str | None = None
         self._rate = transactions_per_second
 
@@ -68,6 +88,7 @@ class LiveBankingEngine:
                 "transactions_per_second": self._rate,
                 "generated_transactions": self._generated,
                 "generated_fraud_transactions": self._fraud_injected,
+                "generated_fraud_scenarios": dict(self._fraud_scenario_counts),
                 "generated_aml_transactions": self._aml_injected,
                 "generated_aml_scenarios": self._aml_scenarios,
                 "last_error": self._last_error,
@@ -119,21 +140,77 @@ class LiveBankingEngine:
             self._thread = None
         return self.status()
 
+    def _get_behavior_profiles(self, accounts: list[AccountRow]) -> dict[str, object]:
+        """Build the same account profiles, in registry order, as offline generation."""
+        if self._behavior_profiles is None:
+            self._behavior_profiles = _profile_accounts(accounts, self._rng)
+        return self._behavior_profiles
+
+    def _start_fraud_pair(
+        self, accounts: list[AccountRow], by_id: dict[str, AccountRow], sequence: int
+    ) -> None:
+        scenario = _fraud_scenario_for_sequence(sequence)
+        sender = self._rng.choice(accounts)
+        available_receivers = [row.account_id for row in accounts if row.account_id != sender.account_id]
+        if scenario == "REPEATED_BENEFICIARY_BURST":
+            receiver_ids = (self._rng.choice(available_receivers),) * 2
+        else:
+            receiver_ids = tuple(self._rng.sample(available_receivers, 2))
+        self._fraud_scenario_accounts = (sender.account_id, receiver_ids)
+        self._fraud_scenario_name = scenario
+
+    def _fraud_transfer(
+        self,
+        *,
+        sequence: int,
+        sender: AccountRow,
+        receiver: AccountRow,
+        profile,
+        scenario: str,
+        timestamp: datetime,
+    ) -> tuple[Decimal, str]:
+        """Return scenario-specific requested amount and channel for one pair edge."""
+        if scenario == "HIGH_VALUE_BEHAVIORAL_DEVIATION":
+            requested = Decimal(min(400_000, max(20_000, int(profile.typical_amount) * self._rng.randint(3, 8))))
+            channel = self._rng.choice(profile.channels)
+        elif scenario == "RAPID_REPEATED_TRANSFERS":
+            requested = Decimal(self._rng.randint(2_000, 80_000))
+            channel = self._rng.choice(profile.channels)
+        elif scenario == "UNUSUAL_TIME_CHANNEL_ACTIVITY":
+            requested = Decimal(self._rng.randint(5_000, 250_000))
+            unusual_channels = tuple(item for item in _CHANNELS if item not in profile.channels)
+            channel = self._rng.choice(unusual_channels or _CHANNELS)
+        elif scenario == "MULTI_RECIPIENT_BURST":
+            requested = Decimal(self._rng.randint(3_000, 120_000))
+            channel = self._rng.choice(profile.channels)
+        elif scenario == "LOW_VALUE_HIGH_VELOCITY":
+            requested = Decimal(self._rng.randint(100, 2_000))
+            channel = self._rng.choice(profile.channels)
+        else:  # REPEATED_BENEFICIARY_BURST
+            requested = Decimal(self._rng.randint(2_000, 90_000))
+            channel = self._rng.choice(profile.channels)
+        return requested, channel
+
     def generate_one(self) -> str | None:
-        """Generate and commit one transfer with deterministic rate scheduling."""
+        """Generate and commit one completed transfer with deterministic slot scheduling."""
         with self._lock:
             sequence = self._generated + 1
 
         with self._session_factory() as session:
             accounts = session.scalars(
-                select(AccountRow).where(AccountRow.status == "ACTIVE")
+                select(AccountRow)
+                .where(AccountRow.status == "ACTIVE")
+                .order_by(AccountRow.account_id)
             ).all()
             if len(accounts) < 2:
                 raise RuntimeError("at least two active accounts are required")
             by_id = {account.account_id: account for account in accounts}
+            profiles = self._get_behavior_profiles(accounts)
             aml_edge = _aml_slot(sequence)
             is_aml = aml_edge is not None
             is_fraud = _is_fraud_slot(sequence)
+            timestamp = datetime.now(timezone.utc)
+            fraud_scenario = None
 
             if is_aml:
                 if aml_edge == 0:
@@ -146,19 +223,44 @@ class LiveBankingEngine:
                     raise RuntimeError("AML scenario state is missing")
                 senders, receiver_id = self._aml_scenario_accounts
                 sender_id = senders[aml_edge]
-                receiver_id = receiver_id
                 requested = Decimal(self._rng.randint(25_000, 35_000))
                 aml_typology = "FAN_IN"
+                channel = self._rng.choice(_CHANNELS)
+            elif is_fraud:
+                if sequence % 2000 == 1000:
+                    self._start_fraud_pair(accounts, by_id, sequence)
+                if self._fraud_scenario_accounts is None or self._fraud_scenario_name is None:
+                    raise RuntimeError("fraud scenario pair state is missing")
+                sender_id, receiver_ids = self._fraud_scenario_accounts
+                pair_offset = sequence % 2000 - 1000
+                receiver_id = receiver_ids[pair_offset]
+                fraud_scenario = self._fraud_scenario_name
+                sender_profile = profiles[sender_id]
+                requested, channel = self._fraud_transfer(
+                    sequence=sequence,
+                    sender=by_id[sender_id],
+                    receiver=by_id[receiver_id],
+                    profile=sender_profile,
+                    scenario=fraud_scenario,
+                    timestamp=timestamp,
+                )
+                aml_typology = None
             else:
                 sender, receiver = self._rng.sample(accounts, 2)
                 sender_id, receiver_id = sender.account_id, receiver.account_id
-                requested = (
-                    Decimal(self._rng.randint(150_000, 300_000))
-                    if is_fraud else Decimal(self._rng.randint(100, 100_000))
-                )
+                sender_profile = profiles[sender_id]
+                if self._rng.random() < 0.08:
+                    requested = Decimal(self._rng.randrange(50_000, 350_001))
+                else:
+                    sampled = math.exp(
+                        self._rng.gauss(math.log(float(sender_profile.typical_amount)), 0.8)
+                    )
+                    requested = Decimal(str(min(200_000, max(100, round(sampled)))))
+                channel = self._rng.choice(sender_profile.channels)
                 aml_typology = None
 
             sender = by_id[sender_id]
+            receiver = by_id[receiver_id]
             available = Decimal(sender.balance)
             if available < Decimal("0.01"):
                 return None
@@ -174,11 +276,11 @@ class LiveBankingEngine:
                 sender_account_id=sender_id,
                 receiver_account_id=receiver_id,
                 amount=amount,
-                timestamp=datetime.now(timezone.utc),
-                channel=self._rng.choice(("UPI", "IMPS", "NEFT", "RTGS", "INTERNAL")),
+                timestamp=timestamp,
+                channel=channel,
                 is_fraud=is_fraud,
                 is_aml_suspicious=is_aml,
-                fraud_scenario="CONTROLLED_HIGH_VALUE_TRANSFER" if is_fraud else None,
+                fraud_scenario=fraud_scenario,
                 aml_typology=aml_typology,
             )
             session.commit()
@@ -187,6 +289,10 @@ class LiveBankingEngine:
             self._generated += 1
             if is_fraud:
                 self._fraud_injected += 1
+                self._fraud_scenario_counts[fraud_scenario] += 1
+                if sequence % 2000 == 1001:
+                    self._fraud_scenario_accounts = None
+                    self._fraud_scenario_name = None
             if is_aml:
                 self._aml_injected += 1
                 if aml_edge == 3:
