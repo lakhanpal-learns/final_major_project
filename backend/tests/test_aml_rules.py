@@ -221,4 +221,3 @@ def test_three_edge_normal_hub_lookalike_does_not_trigger_fan_rule(factory, dire
     with Session() as session:
         found = evaluate_aml_event(session, event)
     assert direction not in {item["typology"] for item in found}
-\n
