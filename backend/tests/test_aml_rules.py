@@ -192,3 +192,33 @@ def test_shared_generated_aml_motif_is_detected_by_frozen_v3_rules(factory, typo
             final_findings = found
     assert typology in {item["typology"] for item in final_findings}
 \n
+
+@pytest.mark.parametrize("direction", ("FAN_IN", "FAN_OUT"))
+def test_three_edge_normal_hub_lookalike_does_not_trigger_fan_rule(factory, direction):
+    Session, now = factory
+    if direction == "FAN_IN":
+        edges = [("A1", "A4"), ("A2", "A4"), ("A3", "A4")]
+    else:
+        edges = [("A1", "A2"), ("A1", "A3"), ("A1", "A4")]
+    with Session.begin() as session:
+        for index, (sender, receiver) in enumerate(edges):
+            add_tx(
+                session,
+                f"HARD-NEG-{direction}-{index}",
+                sender,
+                receiver,
+                50000,
+                now - timedelta(minutes=30 - index * 10),
+            )
+    sender, receiver = edges[-1]
+    event = make_event(
+        f"HARD-NEG-{direction}-2",
+        sender,
+        receiver,
+        50000,
+        now - timedelta(minutes=10),
+    )
+    with Session() as session:
+        found = evaluate_aml_event(session, event)
+    assert direction not in {item["typology"] for item in found}
+\n
