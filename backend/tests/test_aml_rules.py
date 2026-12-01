@@ -1,4 +1,5 @@
 import json
+import random
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -12,6 +13,7 @@ from app.db.database import create_schema
 from app.db.tables import AccountRow, CustomerRow, TransactionRow, AMLFindingRow, AMLEventInboxRow
 from app.models.events import TransactionCreatedEvent
 from app.services.aml_rules import evaluate_aml_event, persist_aml_findings
+from app.services.transaction_generator import _AML_TYPOLOGIES, _build_aml_edges
 from app.services.aml_event_consumer import process_aml_message
 
 
@@ -167,3 +169,26 @@ def test_detects_structuring_with_repeated_small_outgoing(factory):
     with Session() as s:
         found = evaluate_aml_event(s, make_event("S4", "A1", "A5", 30000, now))
     assert "STRUCTURING" in {item["typology"] for item in found}
+
+@pytest.mark.parametrize("typology", _AML_TYPOLOGIES)
+def test_shared_generated_aml_motif_is_detected_by_frozen_v3_rules(factory, typology):
+    Session, now = factory
+    edges = _build_aml_edges(
+        typology,
+        ["A1", "A2", "A3", "A4", "A5", "A6"],
+        4,
+        random.Random(41),
+    )
+    final_findings = []
+    with Session() as session:
+        for index, (sender, receiver, amount) in enumerate(edges):
+            txid = f"GEN-{typology}-{index}"
+            event_time = now + timedelta(minutes=index)
+            with session.begin():
+                add_tx(session, txid, sender, receiver, amount, event_time)
+            event = make_event(txid, sender, receiver, amount, event_time)
+            with Session() as evaluation_session:
+                found = evaluate_aml_event(evaluation_session, event)
+            final_findings = found
+    assert typology in {item["typology"] for item in final_findings}
+\n
