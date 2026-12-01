@@ -150,5 +150,7 @@ The first implementation slice is committed on `feature/fraud-v3-live-parity`:
 - Existing live schedule remains two fraud-labelled events per 2,000 successful events; offline group sizes remain scenario-enriched and may be larger. Therefore this is shared scenario semantics, not yet identical group-size or temporal-distribution parity.
 - The next parity slice must address event-time density and group-size alignment without misrepresenting synthetic event time as real arrival time.
 
-**Verification status:** The previous focused suite passed (45 tests) before this fraud-sharing change. This new change is committed but still needs local focused tests and full regression.
+**Verification status:** The focused suite passed (45 tests), and the full backend regression passed after the shared fraud-helper change: 177 passed, 0 failed, 1 Starlette/httpx deprecation warning (19.30 seconds), as reported from the local environment on 2026-12-01.
+
+**Next decision — event-time contract:** Offline normal events are spread across a 30-day synthetic period and offline fraud edges are generally spaced minutes apart. Live events use wall-clock timestamps and arrive at the configured generation cadence, subject to database commit overhead. The timestamp semantics and rolling-history density are therefore not yet equivalent. Do not accelerate or rewrite live timestamps until the project explicitly chooses whether live simulation represents wall-clock arrival time or accelerated logical event time, and tests verify the effects on consumers, recent-activity queries, and feature windows.
 
