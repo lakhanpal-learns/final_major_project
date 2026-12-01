@@ -16,7 +16,7 @@ Both offline and live generators must construct each motif from four distinct ac
 
 For fan-in, the three counterpart accounts send to the hub. For fan-out, the hub sends to the three counterpart accounts.
 
-The offline generator now samples four distinct account IDs without replacement and reuses the three selected counterpart IDs for the motif. This matches the live engine's existing `random.sample(accounts, 4)` policy. Previously, offline generation sampled each counterpart independently with replacement, so a counterpart could repeat within one motif; live generation did not permit that.
+The offline generator now samples four distinct account IDs without replacement and reuses the three selected counterpart IDs for the motif. This matches the live engine's existing `random.sample(accounts, 4)` policy. Previously, offline generation sampled each counterpart independently with replacement, so a counterpart could repeat within one motif; live generation did not permit that. The hard-negative motif is emitted only when at least four accounts are available. With a smaller valid registry (two or three accounts), normal events use the ordinary two-distinct-account path instead of failing.
 
 ## Scope and compatibility
 
