@@ -361,9 +361,6 @@ def test_offline_and_live_features_match_for_rich_completed_history(session_fact
         "ACC00000003": "SAVINGS",
     }
     history_specs = [
-        # Existing fixture history is also represented in the offline cohort.
-        ("TXN-PRIOR-001", target - timedelta(minutes=8), "ACC00000001", "ACC00000003", "50.00"),
-        ("TXN-PRIOR-IN-001", target - timedelta(minutes=4), "ACC00000003", "ACC00000002", "25.00"),
         # Open-window boundaries must be excluded by both paths.
         ("TXN-BOUNDARY-30D", target - timedelta(days=30), "ACC00000001", "ACC00000003", "5.00"),
         ("TXN-PRIOR-29D", target - timedelta(days=29), "ACC00000001", "ACC00000003", "60.00"),
@@ -378,7 +375,34 @@ def test_offline_and_live_features_match_for_rich_completed_history(session_fact
         ("TXN-SAME-TIME", target, "ACC00000001", "ACC00000003", "999.00"),
     ]
 
-    offline_records = []
+    offline_records = [
+        {
+            "transaction_id": "TXN-PRIOR-001",
+            "sender_account_id": "ACC00000001",
+            "receiver_account_id": "ACC00000003",
+            "amount": Decimal("50.00"),
+            "currency": "INR",
+            "transaction_type": "TRANSFER",
+            "channel": "UPI",
+            "timestamp": target - timedelta(minutes=8),
+            "sender_account_type": "SAVINGS",
+            "receiver_account_type": "SAVINGS",
+            "is_fraud": False,
+        },
+        {
+            "transaction_id": "TXN-PRIOR-IN-001",
+            "sender_account_id": "ACC00000003",
+            "receiver_account_id": "ACC00000002",
+            "amount": Decimal("25.00"),
+            "currency": "INR",
+            "transaction_type": "TRANSFER",
+            "channel": "NEFT",
+            "timestamp": target - timedelta(minutes=4),
+            "sender_account_type": "SAVINGS",
+            "receiver_account_type": "CURRENT",
+            "is_fraud": False,
+        },
+    ]
     with session_factory.begin() as session:
         for transaction_id, timestamp, sender_id, receiver_id, amount in history_specs:
             session.add(TransactionRow(
