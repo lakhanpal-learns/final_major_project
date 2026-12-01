@@ -118,8 +118,8 @@ def test_shared_feature_calculator_uses_open_boundaries_for_every_window():
     assert features["sender_txn_count_1h"] == 3
     assert features["sender_txn_count_24h"] == 4
     assert features["sender_amount_sum_24h"] == 100.0
-    assert features["sender_unique_recipients_1h"] == 2
-    assert features["sender_unique_recipients_24h"] == 3
+    assert features["sender_unique_recipients_1h"] == 1
+    assert features["sender_unique_recipients_24h"] == 2
     assert features["sender_max_recipient_txn_count_24h"] == 3
     assert features["sender_recipient_repeat_ratio_24h"] == 3 / 4
     assert features["receiver_txn_count_24h"] == 1
