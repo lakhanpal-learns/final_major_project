@@ -40,7 +40,9 @@ def test_reports_sender_concentration():
 
     result = summarize_account_behaviour(rows)
 
-    assert result["sender_concentration"]["hhi"] == 0.66
+    import pytest
+
+    assert result["sender_concentration"]["hhi"] == pytest.approx(0.66)
     assert result["sender_concentration"]["top_1pct_account_transaction_share"] == 0.8
 
 
