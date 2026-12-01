@@ -135,8 +135,8 @@ def _aml_group_sizes(
     while group_count > 1 and count // group_count < min_size:
         group_count -= 1
     base_size, remainder = divmod(count, group_count)
-    if base_size < min_size:
-        raise ValueError("AML groups must contain at least four events")
+    if base_size < min_size or base_size + bool(remainder) > max_size:
+        raise ValueError("aml_count cannot be partitioned into AML groups of four to six edges")
     # Balanced deterministic groups make each typology's intended motif
     # reproducible; the RNG parameter remains for call-site compatibility.
     return [base_size + 1] * remainder + [base_size] * (group_count - remainder)
@@ -197,7 +197,7 @@ def generate_transactions(
     normal_count counts transactions with neither label. fraud_count and
     aml_count count positive labels, including any overlapping events. By
     default one event is cross-labelled when both positive classes exist.
-    AML patterns are generated in groups of at least three transactions.
+    AML patterns are generated in groups of four to six transactions.
     """
     for name, count in (
         ("normal_count", normal_count),
