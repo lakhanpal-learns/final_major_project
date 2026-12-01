@@ -140,6 +140,48 @@ def _aml_group_sizes(
     return [base_size + 1] * remainder + [base_size] * (group_count - remainder)
 
 
+
+def _build_aml_edges(
+    typology: str,
+    account_ids: list[str],
+    edge_count: int,
+    rng: random.Random,
+) -> list[tuple[str, str, Decimal]]:
+    """Build one ordered AML motif shared by offline and live generation."""
+    if typology not in _AML_TYPOLOGIES:
+        raise ValueError(f"unsupported AML typology: {typology}")
+    if edge_count < 3:
+        raise ValueError("AML motifs require at least three edges")
+    if typology == "CIRCULAR_TRANSFER":
+        chosen = rng.sample(account_ids, edge_count)
+        pairs = [
+            (chosen[index], chosen[(index + 1) % edge_count])
+            for index in range(edge_count)
+        ]
+    else:
+        chosen = rng.sample(account_ids, edge_count + 1)
+        if typology == "STRUCTURING":
+            pairs = [(chosen[0], destination) for destination in chosen[1:]]
+        elif typology == "FAN_IN":
+            pairs = [(source, chosen[-1]) for source in chosen[:-1]]
+        elif typology == "FAN_OUT":
+            pairs = [(chosen[0], destination) for destination in chosen[1:]]
+        else:  # LAYERING: ordered multi-hop pass-through path.
+            pairs = [(chosen[index], chosen[index + 1]) for index in range(edge_count)]
+
+    pass_through_base = rng.randrange(20_000, 24_001)
+    result: list[tuple[str, str, Decimal]] = []
+    for offset, (sender, receiver) in enumerate(pairs):
+        if typology == "STRUCTURING":
+            amount = rng.randrange(25_000, 45_001)
+        elif typology in ("FAN_IN", "FAN_OUT"):
+            amount = rng.randrange(45_000, 100_001)
+        else:
+            amount = int(Decimal(pass_through_base) * (Decimal("0.97") ** offset))
+        result.append((sender, receiver, Decimal(amount).quantize(_CENT)))
+    return result
+
+
 def generate_transactions(
     registry: BankingRegistry,
     normal_count: int = 500,
@@ -234,36 +276,9 @@ def generate_transactions(
         group_time = base_time + timedelta(
             days=rng.randrange(30), hours=rng.randrange(24), minutes=rng.randrange(60)
         )
-        if typology == "CIRCULAR_TRANSFER":
-            chosen = rng.sample(account_ids, group_size)
-            pairs = [
-                (chosen[index], chosen[(index + 1) % group_size])
-                for index in range(group_size)
-            ]
-        else:
-            chosen = rng.sample(account_ids, group_size + 1)
-            if typology == "STRUCTURING":
-                pairs = [(chosen[0], destination) for destination in chosen[1:]]
-            elif typology == "FAN_IN":
-                pairs = [(source, chosen[-1]) for source in chosen[:-1]]
-            elif typology == "FAN_OUT":
-                pairs = [(chosen[0], destination) for destination in chosen[1:]]
-            else:
-                pairs = [(chosen[index], chosen[index + 1]) for index in range(group_size)]
-
-        pass_through_base = rng.randrange(20_000, 24_001)
-        for offset, (sender, receiver) in enumerate(pairs):
-            if typology == "STRUCTURING":
-                # Four or more modest transfers create an aggregate pattern.
-                amount = rng.randrange(25_000, 45_001)
-            elif typology in ("FAN_IN", "FAN_OUT"):
-                # AML hub motifs have five meaningful-value edges; normal
-                # hard-negative hub motifs deliberately contain only three.
-                amount = rng.randrange(45_000, 100_001)
-            else:
-                # Layering and cycle edges preserve most of the transferred
-                # value, giving the rules a measurable pass-through signal.
-                amount = int(Decimal(pass_through_base) * (Decimal("0.97") ** offset))
+        for offset, (sender, receiver, amount) in enumerate(
+            _build_aml_edges(typology, account_ids, group_size, rng)
+        ):
             aml_events.append(
                 _event(
                     sender,
