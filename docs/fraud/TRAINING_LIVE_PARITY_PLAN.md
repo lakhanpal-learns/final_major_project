@@ -1,6 +1,6 @@
 # Sentinel Fraud + AML Generator / Live Parity Plan
 
-**Status:** Approved implementation plan; implementation in progress  
+**Status:** Approved implementation plan; measurement-first parity work in progress  
 **Branch:** `feature/fraud-v3-live-parity`  
 **Scope:** Shared synthetic banking event generation, offline/live parity, fraud feature parity, and AML V3 rule validation.
 
@@ -154,3 +154,12 @@ The first implementation slice is committed on `feature/fraud-v3-live-parity`:
 
 **Next decision — event-time contract:** Offline normal events are spread across a 30-day synthetic period and offline fraud edges are generally spaced minutes apart. Live events use wall-clock timestamps and arrive at the configured generation cadence, subject to database commit overhead. The timestamp semantics and rolling-history density are therefore not yet equivalent. Do not accelerate or rewrite live timestamps until the project explicitly chooses whether live simulation represents wall-clock arrival time or accelerated logical event time, and tests verify the effects on consumers, recent-activity queries, and feature windows.
 
+
+### 11.2 Feature-distribution measurement foundation
+
+- Added `backend/app/services/fraud_parity.py` to compare numeric feature summaries (mean, standard deviation, quantiles, zero rate) and categorical distributions between a reference live cohort and a candidate offline cohort.
+- Categorical comparison reports total variation distance; numeric comparison reports absolute and relative deltas.
+- The utility deliberately does not impose pass/fail tolerances. A single six-minute live sample is insufficient to establish stable thresholds for all windows, especially 1h, 24h, and 30d features.
+- Added unit tests for quantiles, zero rates, numeric deltas, categorical distance, empty cohorts, and non-finite values.
+- **Next:** collect multiple representative live windows, export inference-safe feature rows from those windows, and compare against an offline cohort. Only then choose a sessionization strategy and tolerances. Session-based generation is a candidate, not an assumed solution.
+- Keep scenario-enriched training separate from the low-prevalence operational validation/test cohort. Enrichment must not be described as live-prevalence parity.
